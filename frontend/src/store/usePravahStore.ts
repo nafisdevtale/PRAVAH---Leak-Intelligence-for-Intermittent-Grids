@@ -1,10 +1,10 @@
 import { create } from 'zustand'
 import type { CycleWaveform } from '../types/pravah'
 
-export type DmaScope = 'ALL' | 'DMA-1' | 'DMA-2' | 'DMA-3'
-export type MapEngine = 'schematic' | 'vector'
+export type ZoneScope = 'ALL' | 'DMA-1' | 'DMA-2' | 'DMA-3'
+export type ConcreteZone = 'DMA-1' | 'DMA-2' | 'DMA-3'
 
-export interface InspectedEntity {
+export interface InspectedItem {
   kind: 'pipe' | 'node'
   id: string
   dmaId: string
@@ -12,77 +12,70 @@ export interface InspectedEntity {
   properties: Record<string, unknown>
 }
 
-interface PravahStore {
-  /** Global filter scope (can be ALL for overview/dispatch/map framing, or a specific DMA). */
-  dmaScope: DmaScope
-  /** Concrete active DMA for single-zone cycle replay (`DMA-1` | `DMA-2` | `DMA-3`). */
-  activeDma: 'DMA-1' | 'DMA-2' | 'DMA-3'
-  /** Active unseen test day (`17`..`21`). */
+interface UtilityStore {
+  zoneScope: ZoneScope
+  activeZone: ConcreteZone
   selectedDay: number
-  /** Dual-engine map mode (`schematic` default HiDPI SVG twin vs `vector` MapLibre GL). */
-  mapEngine: MapEngine
-  /** Sidebar collapsed state on desktop. */
-  sidebarCollapsed: boolean
-  /** Selected pipe or junction shown in the right slide-over inspection drawer. */
-  inspectedEntity: InspectedEntity | null
-  /** Live replay cursor step index inside the active cycle waveform. */
   replayStep: number
   isPlaying: boolean
   pausedMidReplay: boolean
   replaySpeedMs: number
+  sidebarCollapsed: boolean
+  mobileDrawerOpen: boolean
+  inspectedItem: InspectedItem | null
 
-  setDmaScope: (scope: DmaScope) => void
-  setActiveDma: (dma: 'DMA-1' | 'DMA-2' | 'DMA-3') => void
+  setZoneScope: (scope: ZoneScope) => void
+  setActiveZone: (zone: ConcreteZone) => void
   setSelectedDay: (day: number) => void
-  setMapEngine: (engine: MapEngine) => void
-  toggleSidebar: () => void
-  setInspectedEntity: (entity: InspectedEntity | null) => void
   setReplayStep: (step: number, paused?: boolean) => void
   setIsPlaying: (playing: boolean) => void
   setPausedMidReplay: (paused: boolean) => void
   setReplaySpeedMs: (ms: number) => void
-  focusCycle: (dma: 'DMA-1' | 'DMA-2' | 'DMA-3', day: number) => void
+  toggleSidebarCollapsed: () => void
+  setMobileDrawerOpen: (open: boolean) => void
+  setInspectedItem: (item: InspectedItem | null) => void
+  focusZoneDay: (zone: ConcreteZone, day: number) => void
 }
 
-/** Pick a representative mid-PRESSURIZED step (~60% through PRESSURIZED) so live metrics show immediately. */
-export function getMidPressurizedStep(wf: CycleWaveform | undefined): number {
+/** Pick ~60% through the Steady Supply (PRESSURIZED) stage so live flow/pressure appear immediately. */
+export function getMidSteadySupplyStep(wf: CycleWaveform | undefined): number {
   if (!wf || wf.phases.length === 0) return 0
-  const pressIndices: number[] = []
+  const steadyIndices: number[] = []
   for (let i = 0; i < wf.phases.length; i++) {
-    if (wf.phases[i] === 'PRESSURIZED') pressIndices.push(i)
+    if (wf.phases[i] === 'PRESSURIZED') steadyIndices.push(i)
   }
-  if (pressIndices.length > 0) {
-    return pressIndices[Math.min(pressIndices.length - 1, Math.floor(pressIndices.length * 0.6))]
+  if (steadyIndices.length > 0) {
+    return steadyIndices[Math.min(steadyIndices.length - 1, Math.floor(steadyIndices.length * 0.6))]
   }
   return Math.max(0, wf.timestamps.length - 1)
 }
 
-export const usePravahStore = create<PravahStore>((set) => ({
-  dmaScope: 'DMA-2',
-  activeDma: 'DMA-2',
+export const usePravahStore = create<UtilityStore>((set) => ({
+  zoneScope: 'DMA-2',
+  activeZone: 'DMA-2',
   selectedDay: 18,
-  mapEngine: 'schematic',
-  sidebarCollapsed: false,
-  inspectedEntity: null,
   replayStep: 36,
   isPlaying: false,
   pausedMidReplay: false,
-  replaySpeedMs: 220,
+  replaySpeedMs: 260,
+  sidebarCollapsed: false,
+  mobileDrawerOpen: false,
+  inspectedItem: null,
 
-  setDmaScope: (scope) =>
+  setZoneScope: (scope) =>
     set((state) => ({
-      dmaScope: scope,
-      activeDma: scope === 'ALL' ? state.activeDma : scope,
-      inspectedEntity: null,
+      zoneScope: scope,
+      activeZone: scope === 'ALL' ? state.activeZone : scope,
+      inspectedItem: null,
     })),
 
-  setActiveDma: (dma) =>
+  setActiveZone: (zone) =>
     set({
-      dmaScope: dma,
-      activeDma: dma,
+      zoneScope: zone,
+      activeZone: zone,
       isPlaying: false,
       pausedMidReplay: false,
-      inspectedEntity: null,
+      inspectedItem: null,
     }),
 
   setSelectedDay: (day) =>
@@ -90,27 +83,29 @@ export const usePravahStore = create<PravahStore>((set) => ({
       selectedDay: day,
       isPlaying: false,
       pausedMidReplay: false,
-      inspectedEntity: null,
+      inspectedItem: null,
     }),
 
-  setMapEngine: (engine) => set({ mapEngine: engine }),
-  toggleSidebar: () => set((s) => ({ sidebarCollapsed: !s.sidebarCollapsed })),
-  setInspectedEntity: (entity) => set({ inspectedEntity: entity }),
   setReplayStep: (step, paused = false) =>
     set((s) => ({
       replayStep: step,
       pausedMidReplay: paused ? true : s.pausedMidReplay,
     })),
+
   setIsPlaying: (playing) => set({ isPlaying: playing }),
   setPausedMidReplay: (paused) => set({ pausedMidReplay: paused }),
   setReplaySpeedMs: (ms) => set({ replaySpeedMs: ms }),
-  focusCycle: (dma, day) =>
+  toggleSidebarCollapsed: () => set((s) => ({ sidebarCollapsed: !s.sidebarCollapsed })),
+  setMobileDrawerOpen: (open) => set({ mobileDrawerOpen: open }),
+  setInspectedItem: (item) => set({ inspectedItem: item }),
+
+  focusZoneDay: (zone, day) =>
     set({
-      dmaScope: dma,
-      activeDma: dma,
+      zoneScope: zone,
+      activeZone: zone,
       selectedDay: day,
       isPlaying: false,
       pausedMidReplay: false,
-      inspectedEntity: null,
+      inspectedItem: null,
     }),
 }))

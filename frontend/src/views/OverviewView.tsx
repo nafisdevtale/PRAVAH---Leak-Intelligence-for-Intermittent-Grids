@@ -1,355 +1,430 @@
+import { useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
+import * as echarts from 'echarts'
+import { motion } from 'framer-motion'
+import { AlertTriangle, ArrowRight, Droplets, ShieldCheck } from 'lucide-react'
+import { EChartBox } from '../components/charts/EChartBox'
 import {
-  ArrowRight,
-  CheckCircle2,
-  Crosshair,
-  Gauge,
-  MapPin,
-  ShieldAlert,
-  ShieldCheck,
-  Sparkles,
-  Wrench,
-} from 'lucide-react'
-import { TermHint } from '../components/ui/Primitives'
-import { usePravahStore } from '../store/usePravahStore'
+  AnimatedNumber,
+  MiniWaveBadge,
+  StatusBadge,
+  formatAreaLabel,
+} from '../components/ui/Primitives'
+import { usePravahStore, type ConcreteZone } from '../store/usePravahStore'
 import type { DemoBundle } from '../types/pravah'
 
 interface OverviewViewProps {
   bundle: DemoBundle
 }
 
+function buildArcGauge(
+  valuePct: number,
+  colorStart: string,
+  colorEnd: string
+): echarts.EChartsOption {
+  return {
+    animationDuration: 750,
+    series: [
+      {
+        type: 'gauge',
+        startAngle: 205,
+        endAngle: -25,
+        min: 0,
+        max: 100,
+        radius: '96%',
+        center: ['50%', '64%'],
+        progress: {
+          show: true,
+          width: 13,
+          roundCap: true,
+          itemStyle: {
+            color: new echarts.graphic.LinearGradient(0, 0, 1, 0, [
+              { offset: 0, color: colorStart },
+              { offset: 1, color: colorEnd },
+            ]),
+          },
+        },
+        pointer: { show: false },
+        axisLine: {
+          roundCap: true,
+          lineStyle: { width: 13, color: [[1, '#E8EEF5']] },
+        },
+        axisTick: { show: false },
+        splitLine: { show: false },
+        axisLabel: { show: false },
+        title: { show: false },
+        detail: {
+          valueAnimation: true,
+          offsetCenter: [0, '-4%'],
+          fontSize: 28,
+          fontWeight: 700,
+          fontFamily: 'JetBrains Mono, monospace',
+          color: '#0C2340',
+          formatter: (v: number) => `${v.toFixed(1)}%`,
+        },
+        data: [{ value: Number(valuePct.toFixed(1)) }],
+      },
+    ],
+  }
+}
+
+const cardMotion = {
+  hidden: { opacity: 0, y: 10 },
+  visible: (i: number) => ({
+    opacity: 1,
+    y: 0,
+    transition: { delay: i * 0.05, duration: 0.32, ease: [0.22, 1, 0.36, 1] as const },
+  }),
+}
+
 export function OverviewView({ bundle }: OverviewViewProps) {
   const navigate = useNavigate()
-  const focusCycle = usePravahStore((s) => s.focusCycle)
+  const focusZoneDay = usePravahStore((s) => s.focusZoneDay)
 
   const ds = bundle.dataset_summary
   const mnf = bundle.benchmark_comparison.conventional_single_day_mnf
   const prv = bundle.benchmark_comparison.pravah_engine
   const loc = prv.localization
+  const top3 = bundle.ranked_inspection_list.slice(0, 3)
 
-  const top3Repairs = bundle.ranked_inspection_list.slice(0, 3)
   const totalPrvSavedLDay = bundle.prv_recommendations.reduce(
     (s, r) => s + r.estimated_water_saved_l_day,
     0
   )
-  const totalPrvSavedM3Mo = bundle.prv_recommendations.reduce(
-    (s, r) => s + r.estimated_water_saved_m3_month,
+  const totalPrvBaselineLDay = bundle.prv_recommendations.reduce(
+    (s, r) => s + r.baseline_est_leak_l_day,
     0
   )
-  const totalActiveLossLDay = bundle.ranked_inspection_list.reduce(
-    (s, item) => s + item.est_leak_volume_l_day,
-    0
-  )
-  const mapeFactor =
-    mnf.water_loss_error.leak_events_mape_pct /
-    Math.max(prv.water_loss_error.leak_events_mape_pct, 0.1)
+  const prvLossReductionPct =
+    totalPrvBaselineLDay > 0 ? (totalPrvSavedLDay / totalPrvBaselineLDay) * 100 : 0
 
-  const jumpToMap = (dma: 'DMA-1' | 'DMA-2' | 'DMA-3', day: number) => {
-    focusCycle(dma, day)
+  const catchGauge = useMemo(
+    () => buildArcGauge(prv.detection_recall * 100, '#059669', '#10B981'),
+    [prv.detection_recall]
+  )
+  const areaGauge = useMemo(
+    () => buildArcGauge(loc.area_top2_accuracy * 100, '#0369A1', '#0EA5E9'),
+    [loc.area_top2_accuracy]
+  )
+  const lossCutGauge = useMemo(
+    () => buildArcGauge(prvLossReductionPct, '#0D9488', '#06B6D4'),
+    [prvLossReductionPct]
+  )
+
+  const openMap = (zone: ConcreteZone, day: number) => {
+    focusZoneDay(zone, day)
     navigate('/map')
   }
 
+  const zones = Object.values(bundle.dma_zones).map((zone) => {
+    const latest = bundle.mnf_vs_pravah_test_cycles
+      .filter((c) => c.dma_id === zone.dma_id)
+      .sort((a, b) => b.day_index - a.day_index)[0]
+    const prvRec = bundle.prv_recommendations.find((r) => r.dma_id === zone.dma_id)
+    return {
+      id: zone.dma_id as ConcreteZone,
+      name: zone.name,
+      day: latest?.day_index ?? 21,
+      hasLeak: Boolean(latest?.pravah_pred_leak),
+      savingsLDay: prvRec?.estimated_water_saved_l_day ?? 0,
+    }
+  })
+
   return (
     <div className="space-y-6">
-      {/* Executive Hero Bar */}
-      <section className="rounded-2xl border border-white/8 bg-gradient-to-br from-[#101522] via-[#101522] to-[#0D1A2B] p-6">
-        <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
-          <div className="max-w-3xl">
-            <div className="inline-flex items-center gap-2 rounded-full border border-[#22D3EE]/30 bg-[#22D3EE]/10 px-3 py-1 text-xs font-medium text-[#22D3EE]">
-              <Sparkles className="h-3.5 w-3.5" />
-              INCURSION 2027 · SC-3 · Verified on Unseen Days 17–21 (Zero Data Leakage)
-            </div>
-            <h1 className="mt-3 text-2xl font-semibold tracking-tight text-[#F8FAFC] sm:text-3xl">
-              Stop rooftop tank-fill false alarms and pinpoint buried leaks in intermittent grids.
-            </h1>
-            <p className="mt-2 text-sm leading-relaxed text-[#A3B1C6]">
-              In scheduled 4-hour urban supply windows, household tanks refill sharply at valve open
-              and shift daily minimum flows — breaking conventional{' '}
-              <TermHint term="MNF">Single-Day MNF</TermHint>. PRAVAH aligns every cycle with a{' '}
-              <TermHint term="FSM">4-Phase FSM</TermHint>, separates legitimate tank filling from
-              persistent leaks using <TermHint term="CUSUM" />, and localizes suspect branches using
-              just{' '}
-              <span className="font-mono-num text-[#F8FAFC]">
-                {ds.num_pressure_sensors}/{ds.num_demand_junctions} (
-                {(ds.sparse_sensor_ratio * 100).toFixed(1)}%)
-              </span>{' '}
-              pressure loggers.
-            </p>
-          </div>
-
-          <div className="flex shrink-0 flex-wrap gap-3">
-            <button
-              type="button"
-              onClick={() => jumpToMap('DMA-2', 18)}
-              className="inline-flex items-center gap-2 rounded-xl bg-[#22D3EE] px-4 py-2.5 text-sm font-semibold text-[#090C12] transition hover:bg-[#67E8F9]"
-            >
-              Open Live Network
-              <ArrowRight className="h-4 w-4" />
-            </button>
-            <button
-              type="button"
-              onClick={() => navigate('/benchmarks')}
-              className="inline-flex items-center gap-2 rounded-xl border border-white/12 bg-[#171E30] px-4 py-2.5 text-sm font-medium text-[#F8FAFC] transition hover:border-white/25"
-            >
-              Inspect Proof
-            </button>
-          </div>
-        </div>
-      </section>
-
-      {/* 4 Large Headline KPI Cards */}
-      <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <div className="rounded-2xl border border-white/8 bg-[#101522] p-5">
-          <div className="text-[13px] font-medium text-[#A3B1C6]">Detection Precision</div>
-          <div className="mt-3 flex items-baseline gap-3">
-            <span className="font-mono-num text-4xl font-bold tracking-tight text-[#34D399]">
-              {(prv.detection_precision * 100).toFixed(1)}%
-            </span>
-            <span className="rounded-md bg-white/5 px-2 py-0.5 font-mono-num text-xs text-[#A3B1C6]">
-              vs {(mnf.detection_precision * 100).toFixed(1)}% MNF
-            </span>
-          </div>
-          <p className="mt-2.5 text-[13px] text-[#A3B1C6]">
-            {prv.confusion_matrix.fp} false alarms vs {mnf.confusion_matrix.fp} MNF false alarms on
-            clean weekend surges.
-          </p>
-        </div>
-
-        <div className="rounded-2xl border border-white/8 bg-[#101522] p-5">
-          <div className="text-[13px] font-medium text-[#A3B1C6]">Detection Recall</div>
-          <div className="mt-3 flex items-baseline gap-3">
-            <span className="font-mono-num text-4xl font-bold tracking-tight text-[#22D3EE]">
-              {(prv.detection_recall * 100).toFixed(1)}%
-            </span>
-            <span className="rounded-md bg-white/5 px-2 py-0.5 font-mono-num text-xs text-[#A3B1C6]">
-              {prv.confusion_matrix.tp}/{loc.num_true_leaks} caught
-            </span>
-          </div>
-          <p className="mt-2.5 text-[13px] text-[#A3B1C6]">
-            Detected every unseen test leak from small 1.8 L/s to large 4.0 L/s bursts.
-          </p>
-        </div>
-
-        <div className="rounded-2xl border border-white/8 bg-[#101522] p-5">
-          <div className="text-[13px] font-medium text-[#A3B1C6]">Top-2 Area Accuracy</div>
-          <div className="mt-3 flex items-baseline gap-3">
-            <span className="font-mono-num text-4xl font-bold tracking-tight text-[#F8FAFC]">
-              {(loc.area_top2_accuracy * 100).toFixed(1)}%
-            </span>
-            <span className="rounded-md bg-[#22D3EE]/12 px-2 py-0.5 font-mono-num text-xs text-[#22D3EE]">
-              Pipe T2: {(loc.pipe_top2_accuracy * 100).toFixed(1)}%
-            </span>
-          </div>
-          <p className="mt-2.5 text-[13px] text-[#A3B1C6]">
-            Narrowed to suspect street sectors where Single-Day MNF only flags an entire zone.
-          </p>
-        </div>
-
-        <div className="rounded-2xl border border-white/8 bg-[#101522] p-5">
-          <div className="text-[13px] font-medium text-[#A3B1C6]">Water-Loss Error (MAPE)</div>
-          <div className="mt-3 flex items-baseline gap-3">
-            <span className="font-mono-num text-4xl font-bold tracking-tight text-[#FBBF24]">
-              {prv.water_loss_error.leak_events_mape_pct.toFixed(1)}%
-            </span>
-            <span className="rounded-md bg-[#34D399]/12 px-2 py-0.5 font-mono-num text-xs text-[#34D399]">
-              {mapeFactor.toFixed(1)}× better
-            </span>
-          </div>
-          <p className="mt-2.5 text-[13px] text-[#A3B1C6]">
-            MAE {Math.round(prv.water_loss_error.leak_events_mae_l_day).toLocaleString()} L/day vs{' '}
-            {Math.round(mnf.water_loss_error.leak_events_mae_l_day).toLocaleString()} L/day for MNF.
-          </p>
-        </div>
-      </section>
-
-      {/* Two Guided One-Click Judge Demos */}
-      <section className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <button
-          type="button"
-          onClick={() => jumpToMap('DMA-1', 20)}
-          className="group flex flex-col justify-between rounded-2xl border border-white/8 bg-[#101522] p-5 text-left transition hover:border-[#34D399]/45 hover:bg-[#171E30]"
+      {/* 1. Signature Deep-Ocean Navy Hero Card with Subtle Water-Mesh SVG, 4 Frosted KPIs & 2 Primary CTAs */}
+      <motion.section
+        initial={{ opacity: 0, y: 8 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.32, ease: [0.22, 1, 0.36, 1] }}
+        className="navy-hero-surface relative overflow-hidden rounded-2xl p-6 text-white sm:p-7"
+      >
+        {/* Subtle Architectural Water-Mesh Wave Background */}
+        <svg
+          className="pointer-events-none absolute inset-0 h-full w-full opacity-25"
+          viewBox="0 0 1200 320"
+          preserveAspectRatio="none"
+          aria-hidden="true"
         >
-          <div className="flex items-start justify-between gap-4">
-            <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#34D399]/35 bg-[#34D399]/12">
-                <ShieldCheck className="h-5 w-5 text-[#34D399]" />
-              </div>
-              <div>
-                <div className="text-xs font-semibold uppercase tracking-wider text-[#34D399]">
-                  Guided Demo 1 · DMA-1 Day 20
-                </div>
-                <h2 className="mt-0.5 text-base font-semibold text-[#F8FAFC]">
-                  See Tank-Fill False Alarm
-                </h2>
-              </div>
-            </div>
-            <ArrowRight className="h-5 w-5 text-[#A3B1C6] transition group-hover:translate-x-1 group-hover:text-white" />
-          </div>
-          <p className="mt-3 text-[13px] leading-relaxed text-[#A3B1C6]">
-            Inspect a clean weekend high-depletion supply cycle where empty rooftop tanks elevate
-            minimum flow: Single-Day MNF triggers a false alarm, while PRAVAH recognizes normal
-            exponential tank decay and stays silent.
-          </p>
-        </button>
+          <path
+            d="M0 220 Q240 160 520 205 T1200 160"
+            fill="none"
+            stroke="#38BDF8"
+            strokeOpacity="0.45"
+            strokeWidth="1.4"
+          />
+          <path
+            d="M0 248 Q280 190 580 232 T1200 188"
+            fill="none"
+            stroke="#2DD4BF"
+            strokeOpacity="0.35"
+            strokeWidth="1.2"
+          />
+          <path
+            d="M0 276 Q320 225 640 258 T1200 222"
+            fill="none"
+            stroke="#7DD3FC"
+            strokeOpacity="0.25"
+            strokeWidth="1"
+          />
+          <circle
+            cx="1080"
+            cy="52"
+            r="92"
+            fill="none"
+            stroke="#38BDF8"
+            strokeOpacity="0.2"
+            strokeWidth="1"
+          />
+          <circle
+            cx="1080"
+            cy="52"
+            r="146"
+            fill="none"
+            stroke="#38BDF8"
+            strokeOpacity="0.12"
+            strokeWidth="1"
+          />
+        </svg>
 
-        <button
-          type="button"
-          onClick={() => jumpToMap('DMA-2', 18)}
-          className="group flex flex-col justify-between rounded-2xl border border-white/8 bg-[#101522] p-5 text-left transition hover:border-[#F43F5E]/45 hover:bg-[#171E30]"
-        >
-          <div className="flex items-start justify-between gap-4">
-            <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#F43F5E]/35 bg-[#F43F5E]/12">
-                <ShieldAlert className="h-5 w-5 text-[#F43F5E]" />
-              </div>
-              <div>
-                <div className="text-xs font-semibold uppercase tracking-wider text-[#F43F5E]">
-                  Guided Demo 2 · DMA-2 Day 18
-                </div>
-                <h2 className="mt-0.5 text-base font-semibold text-[#F8FAFC]">
-                  See Confirmed Leak & Top-2 Map
-                </h2>
-              </div>
-            </div>
-            <ArrowRight className="h-5 w-5 text-[#A3B1C6] transition group-hover:translate-x-1 group-hover:text-white" />
-          </div>
-          <p className="mt-3 text-[13px] leading-relaxed text-[#A3B1C6]">
-            Jump mid-pressurized into an active pipe burst in Central Market (`DMA-2-A2-East`): see
-            the glowing Top-1 / Top-2 suspect branches, click any pipe to inspect pressure drops,
-            and replay the full 4-phase cycle.
-          </p>
-        </button>
-      </section>
-
-      {/* Bottom Executive Row: Top 3 Urgent Repairs + PRV Savings Summary */}
-      <section className="grid grid-cols-1 gap-4 xl:grid-cols-12">
-        <div className="rounded-2xl border border-white/8 bg-[#101522] p-5 xl:col-span-8">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2.5">
-              <Wrench className="h-4.5 w-4.5 text-[#F43F5E]" />
-              <h2 className="text-base font-semibold text-[#F8FAFC]">
-                Top 3 Urgent Field Repairs
+        <div className="relative z-10">
+          <div className="flex flex-wrap items-start justify-between gap-5">
+            <div className="max-w-xl">
+              <span className="inline-flex items-center gap-2 rounded-full border border-sky-400/30 bg-sky-400/10 px-3 py-1 text-xs font-semibold text-sky-200">
+                <Droplets className="h-3.5 w-3.5 text-sky-300" />
+                Unseen Test Days 17–21 · {ds.num_dmas} Municipal DMAs
+              </span>
+              <h2 className="mt-3 text-2xl font-extrabold tracking-tight text-white sm:text-[26px]">
+                Leak Intelligence for Intermittent Grids
               </h2>
+              <p className="mt-1.5 text-sm text-slate-300">
+                Separates morning overhead-tank filling surges from real pipe leaks with sparse
+                pressure loggers.
+              </p>
+            </div>
+
+            {/* 2 Crisp Primary Guided-Demo CTAs */}
+            <div className="flex flex-wrap items-center gap-2.5">
+              <button
+                type="button"
+                onClick={() => openMap('DMA-1', 20)}
+                className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-4 py-2 text-xs font-semibold text-white backdrop-blur-md transition hover:bg-white/20"
+              >
+                <ShieldCheck className="h-3.5 w-3.5 text-amber-300" />
+                Watch False Alarm Avoided
+              </button>
+              <button
+                type="button"
+                onClick={() => openMap('DMA-2', 18)}
+                className="btn-aquatic inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-bold text-white"
+              >
+                <AlertTriangle className="h-3.5 w-3.5" />
+                Inspect Active Leak
+                <ArrowRight className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          </div>
+
+          {/* 4 Frosted-Glass Telemetry Readouts */}
+          <div className="mt-6 grid grid-cols-2 gap-3.5 lg:grid-cols-4">
+            <div className="rounded-xl border border-white/12 bg-white/[0.07] p-4 backdrop-blur-md">
+              <div className="text-xs font-medium text-slate-300">Precision</div>
+              <div className="mt-1.5 text-3xl font-bold tracking-tight text-white">
+                <AnimatedNumber value={prv.detection_precision * 100} suffix="%" />
+              </div>
+              <div className="mt-1 font-mono-num text-xs text-sky-300">
+                vs {(mnf.detection_precision * 100).toFixed(1)}% MNF
+              </div>
+            </div>
+
+            <div className="rounded-xl border border-white/12 bg-white/[0.07] p-4 backdrop-blur-md">
+              <div className="text-xs font-medium text-slate-300">Recall</div>
+              <div className="mt-1.5 text-3xl font-bold tracking-tight text-white">
+                <AnimatedNumber value={prv.detection_recall * 100} suffix="%" />
+              </div>
+              <div className="mt-1 font-mono-num text-xs text-emerald-300">
+                {prv.confusion_matrix.tp} of {loc.num_true_leaks} leaks caught
+              </div>
+            </div>
+
+            <div className="rounded-xl border border-white/12 bg-white/[0.07] p-4 backdrop-blur-md">
+              <div className="text-xs font-medium text-slate-300">Area Top-2</div>
+              <div className="mt-1.5 text-3xl font-bold tracking-tight text-white">
+                <AnimatedNumber value={loc.area_top2_accuracy * 100} suffix="%" />
+              </div>
+              <div className="mt-1 font-mono-num text-xs text-slate-300">
+                {ds.num_pressure_sensors} of {ds.num_demand_junctions} sensors
+              </div>
+            </div>
+
+            <div className="rounded-xl border border-white/12 bg-white/[0.07] p-4 backdrop-blur-md">
+              <div className="text-xs font-medium text-slate-300">Loss Error (MAPE)</div>
+              <div className="mt-1.5 text-3xl font-bold tracking-tight text-white">
+                <AnimatedNumber value={prv.water_loss_error.leak_events_mape_pct} suffix="%" />
+              </div>
+              <div className="mt-1 font-mono-num text-xs text-teal-300">
+                vs {mnf.water_loss_error.leak_events_mape_pct.toFixed(1)}% MNF
+              </div>
+            </div>
+          </div>
+        </div>
+      </motion.section>
+
+      {/* 2. Three Balanced Bento ECharts Arc Gauge Cards */}
+      <section className="grid grid-cols-1 gap-5 md:grid-cols-3">
+        {[
+          {
+            title: 'Leak Catch Rate',
+            option: catchGauge,
+            meta: `${prv.confusion_matrix.tp} of ${loc.num_true_leaks} leaks caught · 0 false alarms`,
+            metaCls: 'text-emerald-700',
+          },
+          {
+            title: 'Area Pinpoint Accuracy',
+            option: areaGauge,
+            meta: `Top-2 street sector match · ${ds.num_pressure_sensors} sparse loggers`,
+            metaCls: 'text-[#0369A1]',
+          },
+          {
+            title: 'PRV Water Loss Reduction',
+            option: lossCutGauge,
+            meta: `${Math.round(totalPrvSavedLDay).toLocaleString()} L/day cut · taps ≥ 12.0 m`,
+            metaCls: 'text-teal-700',
+          },
+        ].map((g, i) => (
+          <motion.div
+            key={g.title}
+            custom={i}
+            variants={cardMotion}
+            initial="hidden"
+            animate="visible"
+            className="bento-card bento-card-interactive flex flex-col items-center p-6 text-center"
+          >
+            <div className="text-sm font-bold text-[#0C2340]">{g.title}</div>
+            <div className="w-full max-w-[236px]">
+              <EChartBox option={g.option} height={148} />
+            </div>
+            <div className={`font-mono-num text-xs font-medium ${g.metaCls}`}>{g.meta}</div>
+          </motion.div>
+        ))}
+      </section>
+
+      {/* 3. Bottom 2-Column Bento Row: 3-Zone Live Status Matrix + Top 3 Priority Repairs */}
+      <section className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        <motion.div
+          custom={3}
+          variants={cardMotion}
+          initial="hidden"
+          animate="visible"
+          className="bento-card p-6"
+        >
+          <div className="flex items-center justify-between pb-4">
+            <div>
+              <h3 className="text-[15px] font-bold text-[#0C2340]">Zone Live Status Matrix</h3>
+              <p className="text-xs text-slate-500">Latest unseen test cycle per district</p>
             </div>
             <button
               type="button"
-              onClick={() => navigate('/dispatch')}
-              className="inline-flex items-center gap-1.5 text-[13px] font-medium text-[#22D3EE] hover:text-[#67E8F9]"
+              onClick={() => navigate('/pressure')}
+              className="rounded-full bg-slate-100 px-3 py-1.5 text-xs font-semibold text-[#0369A1] transition hover:bg-sky-50"
             >
-              View all {bundle.ranked_inspection_list.length} alerts
-              <ArrowRight className="h-3.5 w-3.5" />
+              PRV Savings →
             </button>
           </div>
-
-          <div className="mt-4 divide-y divide-white/8">
-            {top3Repairs.map((item) => (
-              <div
-                key={`${item.dma_id}-${item.day_index}`}
-                className="flex flex-col gap-3 py-3.5 first:pt-1 last:pb-0 sm:flex-row sm:items-center sm:justify-between"
+          <div className="divide-y divide-slate-100">
+            {zones.map((z) => (
+              <button
+                key={z.id}
+                type="button"
+                onClick={() => openMap(z.id, z.day)}
+                className="flex w-full items-center justify-between gap-3 rounded-xl px-2.5 py-3 text-left transition hover:bg-slate-50"
               >
-                <div className="flex items-center gap-3.5">
-                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#F43F5E]/35 bg-[#F43F5E]/12 font-mono-num text-sm font-bold text-[#F43F5E]">
-                    #{item.rank}
-                  </span>
+                <div className="flex items-center gap-3">
+                  <MiniWaveBadge hasLeak={z.hasLeak} />
                   <div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-semibold text-[#F8FAFC]">
-                        {item.top1_suspect_area}
-                      </span>
-                      <span className="rounded bg-[#F43F5E]/15 px-2 py-0.5 font-mono-num text-xs font-semibold text-[#F43F5E]">
-                        {item.priority_tier}
-                      </span>
+                    <div className="text-sm font-semibold text-slate-900">
+                      {z.id} · {z.name}
                     </div>
-                    <div className="mt-0.5 text-[13px] text-[#A3B1C6]">
-                      {item.dma_id} · {item.dma_name} (Day {item.day_index}) · Confidence{' '}
-                      <span className="font-mono-num text-[#F8FAFC]">
-                        {(item.leak_confidence * 100).toFixed(0)}%
-                      </span>
+                    <div className="mt-0.5">
+                      <StatusBadge tone={z.hasLeak ? 'alert' : 'healthy'} dot>
+                        {z.hasLeak ? 'Leak Found' : 'All Clear'}
+                      </StatusBadge>
                     </div>
                   </div>
                 </div>
+                <div className="text-right">
+                  <div className="font-mono-num text-sm font-bold text-[#0369A1]">
+                    {Math.round(z.savingsLDay).toLocaleString()} L/d
+                  </div>
+                  <div className="text-xs text-slate-400">Safe PRV cut</div>
+                </div>
+              </button>
+            ))}
+          </div>
+        </motion.div>
 
-                <div className="flex items-center justify-between gap-4 sm:justify-end">
-                  <div className="text-right">
-                    <div className="font-mono-num text-base font-bold text-[#F8FAFC]">
-                      {Math.round(item.est_leak_volume_l_day).toLocaleString()} L/day
-                    </div>
-                    <div className="font-mono-num text-xs text-[#A3B1C6]">
-                      {item.est_nrw_percent.toFixed(1)}% <TermHint term="NRW" />
+        <motion.div
+          custom={4}
+          variants={cardMotion}
+          initial="hidden"
+          animate="visible"
+          className="bento-card p-6"
+        >
+          <div className="flex items-center justify-between pb-4">
+            <div>
+              <h3 className="text-[15px] font-bold text-[#0C2340]">Top 3 Priority Repairs</h3>
+              <p className="text-xs text-slate-500">Ranked by estimated daily water loss</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => navigate('/repairs')}
+              className="rounded-full bg-slate-100 px-3 py-1.5 text-xs font-semibold text-[#0369A1] transition hover:bg-sky-50"
+            >
+              View Queue →
+            </button>
+          </div>
+          <div className="divide-y divide-slate-100">
+            {top3.map((item) => {
+              const urgent = item.priority_tier === 'CRITICAL'
+              return (
+                <div
+                  key={`${item.dma_id}-${item.day_index}`}
+                  className="flex items-center justify-between gap-3 rounded-xl px-2.5 py-3 transition hover:bg-slate-50"
+                >
+                  <div className="flex items-center gap-3">
+                    <span
+                      className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full font-mono-num text-xs font-bold ${
+                        urgent
+                          ? 'bg-rose-500/12 text-rose-700 ring-1 ring-rose-500/25'
+                          : 'bg-amber-500/12 text-amber-800 ring-1 ring-amber-500/25'
+                      }`}
+                    >
+                      #{item.rank}
+                    </span>
+                    <div>
+                      <div className="text-sm font-semibold text-slate-900">
+                        {formatAreaLabel(item.top1_suspect_area)}
+                      </div>
+                      <div className="text-xs text-slate-500">
+                        {item.dma_id} · Day {item.day_index} ·{' '}
+                        <span className="font-mono-num font-semibold text-slate-800">
+                          {Math.round(item.est_leak_volume_l_day).toLocaleString()} L/d
+                        </span>
+                      </div>
                     </div>
                   </div>
                   <button
                     type="button"
-                    onClick={() =>
-                      jumpToMap(item.dma_id as 'DMA-1' | 'DMA-2' | 'DMA-3', item.day_index)
-                    }
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-white/12 bg-[#171E30] px-3 py-1.5 text-xs font-semibold text-[#22D3EE] transition hover:border-[#22D3EE]/60"
+                    onClick={() => openMap(item.dma_id as ConcreteZone, item.day_index)}
+                    className="inline-flex shrink-0 items-center rounded-full bg-sky-500/10 px-3 py-1.5 text-xs font-semibold text-[#0369A1] transition hover:bg-[#0C2340] hover:text-white"
                   >
-                    <MapPin className="h-3.5 w-3.5" />
-                    Map
+                    Map →
                   </button>
                 </div>
-              </div>
-            ))}
+              )
+            })}
           </div>
-        </div>
-
-        {/* PRV Savings Summary Card */}
-        <div className="flex flex-col justify-between rounded-2xl border border-white/8 bg-[#101522] p-5 xl:col-span-4">
-          <div>
-            <div className="flex items-center gap-2.5">
-              <Gauge className="h-4.5 w-4.5 text-[#34D399]" />
-              <h2 className="text-base font-semibold text-[#F8FAFC]">
-                Safe Pressure Savings
-              </h2>
-            </div>
-            <p className="mt-1.5 text-[13px] text-[#A3B1C6]">
-              Immediate leak reduction using <TermHint term="FAVAD" /> pressure tuning while
-              protecting ≥ 12.0 m tap pressure at tail-end homes.
-            </p>
-
-            <div className="mt-5 rounded-xl border border-[#34D399]/30 bg-[#34D399]/8 p-4">
-              <div className="text-xs font-medium uppercase tracking-wider text-[#34D399]">
-                Combined 3-DMA Water Saved
-              </div>
-              <div className="mt-1.5 font-mono-num text-3xl font-bold text-[#F8FAFC]">
-                {Math.round(totalPrvSavedLDay).toLocaleString()}{' '}
-                <span className="text-sm font-normal text-[#A3B1C6]">L/day</span>
-              </div>
-              <div className="mt-1 font-mono-num text-sm font-semibold text-[#34D399]">
-                {Math.round(totalPrvSavedM3Mo).toLocaleString()} m³/month saved
-              </div>
-            </div>
-
-            <div className="mt-3 space-y-1.5 text-[13px] text-[#A3B1C6]">
-              <div className="flex items-center justify-between">
-                <span className="flex items-center gap-1.5">
-                  <CheckCircle2 className="h-3.5 w-3.5 text-[#34D399]" />
-                  All 3 tail nodes protected
-                </span>
-                <span className="font-mono-num text-[#F8FAFC]">≥ 14.0 m</span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="flex items-center gap-1.5">
-                  <Crosshair className="h-3.5 w-3.5 text-[#22D3EE]" />
-                  Total active leak volume
-                </span>
-                <span className="font-mono-num text-[#F8FAFC]">
-                  {Math.round(totalActiveLossLDay).toLocaleString()} L/d
-                </span>
-              </div>
-            </div>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => navigate('/pressure')}
-            className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-xl border border-white/12 bg-[#171E30] px-4 py-2.5 text-sm font-semibold text-[#F8FAFC] transition hover:border-[#34D399]/50 hover:text-[#34D399]"
-          >
-            Open Pressure Advisor
-            <ArrowRight className="h-4 w-4" />
-          </button>
-        </div>
+        </motion.div>
       </section>
     </div>
   )
