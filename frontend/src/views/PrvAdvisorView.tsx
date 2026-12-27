@@ -118,8 +118,8 @@ export function PrvAdvisorView({ bundle, apiBaseUrl }: PrvAdvisorViewProps) {
               Safe Combined Savings
             </div>
             <div className="font-mono-num text-base font-bold text-emerald-400">
-              {Math.round(totalSavedLDay).toLocaleString()} L/day · {totalSavedM3Mo.toFixed(0)}{' '}
-              m³/mo
+              {Math.round(totalSavedLDay).toLocaleString()} L/day ·{' '}
+              {Math.round(totalSavedM3Mo).toLocaleString()} m³/mo
             </div>
           </div>
         </div>
@@ -178,7 +178,7 @@ export function PrvAdvisorView({ bundle, apiBaseUrl }: PrvAdvisorViewProps) {
                     <span className="text-xs text-slate-400">Target PRV Setpoint</span>
                     <div className="font-mono-num">
                       <span className="text-xl font-bold text-[#38BDF8]">
-                        {targetSp.toFixed(1)} m
+                        {targetSp.toFixed(2)} m
                       </span>
                       <span className="ml-2 text-xs text-slate-400">
                         (Curr {rec.current_prv_setpoint_m.toFixed(1)} m)
@@ -190,7 +190,7 @@ export function PrvAdvisorView({ bundle, apiBaseUrl }: PrvAdvisorViewProps) {
                     type="range"
                     min={16.0}
                     max={rec.current_prv_setpoint_m}
-                    step={0.1}
+                    step={0.01}
                     value={targetSp}
                     onChange={(e) => handleSliderChange(rec.dma_id, Number(e.target.value))}
                     className="pravah-slider mt-3 w-full"
@@ -287,7 +287,7 @@ export function PrvAdvisorView({ bundle, apiBaseUrl }: PrvAdvisorViewProps) {
                 <div>
                   <div className="text-[10px] uppercase text-slate-400">Saved / Mo</div>
                   <div className="mt-0.5 font-mono-num text-base font-bold text-emerald-400">
-                    {sim.estimated_water_saved_m3_month.toFixed(0)} m³
+                    {Math.round(sim.estimated_water_saved_m3_month).toLocaleString()} m³
                   </div>
                 </div>
               </div>

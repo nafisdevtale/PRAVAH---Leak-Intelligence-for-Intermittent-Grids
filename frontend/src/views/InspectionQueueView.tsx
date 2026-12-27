@@ -55,7 +55,7 @@ export function InspectionQueueView({ bundle, onLocateOnMap }: InspectionQueueVi
         <div className="rounded-xl border border-[#1F2942] bg-[#12172B] p-4">
           <div className="text-xs text-slate-400">Projected 30-Day NRW Exposure</div>
           <div className="mt-2 font-mono-num text-2xl font-bold text-[#F5C443]">
-            {totalMonthlyM3.toFixed(0)}{' '}
+            {Math.round(totalMonthlyM3).toLocaleString()}{' '}
             <span className="text-sm font-normal text-slate-400">m³/mo</span>
           </div>
           <div className="mt-1 text-[11px] text-slate-400">

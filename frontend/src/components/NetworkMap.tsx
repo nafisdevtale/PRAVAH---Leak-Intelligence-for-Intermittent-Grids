@@ -1,5 +1,6 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import L from 'leaflet'
+import { Grid3X3, Map as MapIcon } from 'lucide-react'
 import type { NetworkGeoJson } from '../types/pravah'
 
 interface NetworkMapProps {
@@ -15,6 +16,8 @@ interface NetworkMapProps {
   onSelectDma?: (dmaId: string) => void
 }
 
+type BasemapMode = 'streets' | 'grid'
+
 export function NetworkMap({
   geojson,
   selectedDma,
@@ -29,10 +32,12 @@ export function NetworkMap({
 }: NetworkMapProps) {
   const containerRef = useRef<HTMLDivElement | null>(null)
   const mapRef = useRef<L.Map | null>(null)
+  const tileLayerRef = useRef<L.TileLayer | null>(null)
   const layerGroupRef = useRef<L.LayerGroup | null>(null)
-  const initialFitDone = useRef(false)
+  const lastDmaRef = useRef<string | null>(null)
+  const [basemapMode, setBasemapMode] = useState<BasemapMode>('streets')
 
-  // Initialize Leaflet map once
+  // Initialize Leaflet map once with keyless OpenStreetMap tiles (dark-filtered via CSS on .leaflet-tile-pane)
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return
 
@@ -43,22 +48,40 @@ export function NetworkMap({
       preferCanvas: false,
     })
 
-    L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
-      attribution: '&copy; OpenStreetMap &copy; CARTO',
-      subdomains: 'abcd',
+    const osmLayer = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '&copy; OpenStreetMap contributors',
       maxZoom: 19,
-    }).addTo(map)
+      crossOrigin: true,
+    })
+    osmLayer.addTo(map)
 
+    tileLayerRef.current = osmLayer
     layerGroupRef.current = L.layerGroup().addTo(map)
     mapRef.current = map
 
     return () => {
       map.remove()
       mapRef.current = null
+      tileLayerRef.current = null
       layerGroupRef.current = null
-      initialFitDone.current = false
+      lastDmaRef.current = null
     }
   }, [])
+
+  // Toggle between keyless dark-filtered OSM Streets and pure engineering Grid schematic
+  useEffect(() => {
+    const map = mapRef.current
+    const tileLayer = tileLayerRef.current
+    if (!map || !tileLayer) return
+
+    if (basemapMode === 'streets') {
+      if (!map.hasLayer(tileLayer)) {
+        tileLayer.addTo(map)
+      }
+    } else if (map.hasLayer(tileLayer)) {
+      map.removeLayer(tileLayer)
+    }
+  }, [basemapMode])
 
   // Render hydraulic pipes, sparse sensors, and Top-1 / Top-2 overlays
   useEffect(() => {
@@ -68,12 +91,9 @@ export function NetworkMap({
 
     group.clearLayers()
 
-    const allPoints: L.LatLngExpression[] = []
     const dmaPoints: L.LatLngExpression[] = []
 
-    const pipeFeatures = geojson.features.filter(
-      (f) => f.geometry.type === 'LineString'
-    )
+    const pipeFeatures = geojson.features.filter((f) => f.geometry.type === 'LineString')
     const nodeFeatures = geojson.features.filter((f) => f.geometry.type === 'Point')
 
     // Draw pipes first so nodes sit crisply above segments
@@ -86,14 +106,10 @@ export function NetworkMap({
       const isFeeder = props.feature_kind === 'feeder_pipe'
       const isSelectedDma = dmaId === selectedDma
 
-      const latlngs: [number, number][] = feat.geometry.coordinates.map(([lon, lat]) => [
-        lat,
-        lon,
-      ])
-      latlngs.forEach((pt) => {
-        allPoints.push(pt)
-        if (isSelectedDma) dmaPoints.push(pt)
-      })
+      const latlngs: [number, number][] = feat.geometry.coordinates.map(([lon, lat]) => [lat, lon])
+      if (isSelectedDma) {
+        latlngs.forEach((pt) => dmaPoints.push(pt))
+      }
 
       const isTop1Area = leakActive && isSelectedDma && top1AreaId !== '' && areaId === top1AreaId
       const isTop2Area = leakActive && isSelectedDma && top2AreaId !== '' && areaId === top2AreaId
@@ -102,7 +118,7 @@ export function NetworkMap({
 
       let color = isSelectedDma ? '#2B7FA0' : '#24334F'
       let weight = isFeeder ? 4 : isSelectedDma ? 3.5 : 2.2
-      let opacity = isSelectedDma ? 0.9 : 0.55
+      let opacity = isSelectedDma ? 0.92 : 0.55
       let dashArray: string | undefined = isFeeder ? '6 4' : undefined
       let className = ''
 
@@ -169,6 +185,10 @@ export function NetworkMap({
 
       if (nodeType === 'reservoir') continue
 
+      if (isSelectedDma) {
+        dmaPoints.push([lat, lon])
+      }
+
       let radius = 3.5
       let fillColor = '#475569'
       let strokeColor = '#0B1120'
@@ -234,7 +254,7 @@ export function NetworkMap({
       }
       marker.addTo(group)
 
-      // Add crisp DMA badge label at inlet node
+      // Crisp DMA badge label at inlet node
       if (isInlet) {
         L.marker([lat, lon], {
           interactive: false,
@@ -258,11 +278,14 @@ export function NetworkMap({
       }
     }
 
-    if (!initialFitDone.current && allPoints.length > 0) {
-      map.fitBounds(L.latLngBounds(allPoints), { padding: [26, 26] })
-      initialFitDone.current = true
-    } else if (dmaPoints.length > 0 && fitAllTrigger === 0) {
-      map.fitBounds(L.latLngBounds(dmaPoints), { padding: [40, 40], maxZoom: 15 })
+    // Frame the selected DMA cleanly whenever selectedDma changes (with generous padding to prevent clipping)
+    if (lastDmaRef.current !== selectedDma && dmaPoints.length > 0) {
+      map.fitBounds(L.latLngBounds(dmaPoints), {
+        paddingTopLeft: [58, 56],
+        paddingBottomRight: [58, 72],
+        maxZoom: 15,
+      })
+      lastDmaRef.current = selectedDma
     }
   }, [
     geojson,
@@ -274,10 +297,9 @@ export function NetworkMap({
     top2PipeId,
     sensorDrops,
     onSelectDma,
-    fitAllTrigger,
   ])
 
-  // Explicit "Fit All 3 DMAs" trigger
+  // Explicit "All 3 DMAs" framing trigger
   useEffect(() => {
     if (fitAllTrigger === 0 || !mapRef.current) return
     const pts: L.LatLngExpression[] = []
@@ -287,13 +309,45 @@ export function NetworkMap({
       }
     }
     if (pts.length > 0) {
-      mapRef.current.fitBounds(L.latLngBounds(pts), { padding: [26, 26] })
+      mapRef.current.fitBounds(L.latLngBounds(pts), {
+        paddingTopLeft: [44, 44],
+        paddingBottomRight: [44, 66],
+        maxZoom: 14,
+      })
     }
   }, [fitAllTrigger, geojson])
 
   return (
     <div className="relative h-full w-full overflow-hidden rounded-xl border border-[#1F2942] bg-[#0B1120]">
       <div ref={containerRef} className="h-full w-full min-h-[380px]" />
+
+      {/* Compact Basemap Toggle Pill: Streets (keyless OSM dark) vs Grid (schematic) */}
+      <div className="absolute right-3 top-3 z-[450] flex rounded-lg border border-[#243252] bg-[#0B1120]/90 p-0.5 text-[11px] font-medium backdrop-blur-sm">
+        <button
+          type="button"
+          onClick={() => setBasemapMode('streets')}
+          className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 transition ${
+            basemapMode === 'streets'
+              ? 'bg-[#1E9FBF] font-semibold text-[#0B1120]'
+              : 'text-slate-300 hover:text-white'
+          }`}
+        >
+          <MapIcon className="h-3 w-3" />
+          Streets
+        </button>
+        <button
+          type="button"
+          onClick={() => setBasemapMode('grid')}
+          className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 transition ${
+            basemapMode === 'grid'
+              ? 'bg-[#1E9FBF] font-semibold text-[#0B1120]'
+              : 'text-slate-300 hover:text-white'
+          }`}
+        >
+          <Grid3X3 className="h-3 w-3" />
+          Grid
+        </button>
+      </div>
 
       {/* Crisp minimal map legend */}
       <div className="pointer-events-none absolute bottom-3 left-3 z-[450] flex flex-wrap items-center gap-x-4 gap-y-1.5 rounded-lg border border-[#243252] bg-[#0B1120]/90 px-3 py-2 text-[11px] text-slate-300 backdrop-blur-sm">

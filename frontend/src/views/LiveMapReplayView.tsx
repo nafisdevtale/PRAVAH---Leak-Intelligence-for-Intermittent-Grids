@@ -67,6 +67,20 @@ function formatHHMM(iso: string): string {
   return parts.length > 1 ? parts[1].slice(0, 5) : iso
 }
 
+/** Pick a representative mid-PRESSURIZED step (~60% into pressurized window) for live initial display. */
+function getMidPressurizedStep(wf: CycleWaveform): number {
+  const pressIndices: number[] = []
+  for (let i = 0; i < wf.phases.length; i++) {
+    if (wf.phases[i] === 'PRESSURIZED') {
+      pressIndices.push(i)
+    }
+  }
+  if (pressIndices.length > 0) {
+    return pressIndices[Math.min(pressIndices.length - 1, Math.floor(pressIndices.length * 0.6))]
+  }
+  return Math.max(0, wf.timestamps.length - 1)
+}
+
 export function LiveMapReplayView({
   bundle,
   selectedDma,
@@ -98,13 +112,15 @@ export function LiveMapReplayView({
   }, [bundle.localized_events, waveform.dma_id, waveform.day_index])
 
   const totalSteps = waveform.timestamps.length
-  const [cursorStep, setCursorStep] = useState<number>(totalSteps - 1)
+  const [cursorStep, setCursorStep] = useState<number>(() => getMidPressurizedStep(waveform))
+  const [pausedMidReplay, setPausedMidReplay] = useState<boolean>(false)
 
-  // Reset playback cleanly to full cycle whenever user changes DMA or Day
+  // Initialize cursor to representative mid-PRESSURIZED step whenever DMA or Day changes
   useEffect(() => {
     setIsPlaying(false)
-    setCursorStep(waveform.timestamps.length - 1)
-  }, [waveform.dma_id, waveform.day_index, waveform.timestamps.length])
+    setPausedMidReplay(false)
+    setCursorStep(getMidPressurizedStep(waveform))
+  }, [waveform])
 
   // Playback timer
   useEffect(() => {
@@ -113,6 +129,7 @@ export function LiveMapReplayView({
       setCursorStep((prev) => {
         if (prev >= totalSteps - 1) {
           setIsPlaying(false)
+          setPausedMidReplay(false)
           return totalSteps - 1
         }
         return prev + 1
@@ -178,7 +195,7 @@ export function LiveMapReplayView({
     return false
   }, [waveform, cursorStep, totalSteps, currentIdx])
 
-  const mnfAlertActive = waveform.mnf_pred_leak && currentIdx >= Math.floor(totalSteps * 0.65)
+  const mnfAlertActive = waveform.mnf_pred_leak && currentIdx >= Math.floor(totalSteps * 0.5)
   const dmaList = Object.keys(bundle.dma_zones).sort()
   const availableDays = useMemo(() => {
     return bundle.test_cycle_waveforms
@@ -190,8 +207,13 @@ export function LiveMapReplayView({
   const handleTogglePlay = () => {
     if (isPlaying) {
       setIsPlaying(false)
+      setPausedMidReplay(true)
     } else {
-      if (cursorStep >= totalSteps - 1) setCursorStep(0)
+      // Starting fresh from default mid-pressurized preview or end resets to step 0 for full-cycle animation
+      if (!pausedMidReplay || cursorStep >= totalSteps - 1) {
+        setCursorStep(0)
+      }
+      setPausedMidReplay(false)
       setIsPlaying(true)
     }
   }
@@ -560,6 +582,7 @@ export function LiveMapReplayView({
               type="button"
               onClick={() => {
                 setIsPlaying(false)
+                setPausedMidReplay(false)
                 setCursorStep(0)
               }}
               className="inline-flex items-center gap-1 rounded-lg border border-[#253354] bg-[#0B1120] px-2.5 py-1.5 text-xs text-slate-300 hover:text-white"
@@ -600,6 +623,7 @@ export function LiveMapReplayView({
             value={currentIdx}
             onChange={(e) => {
               setIsPlaying(false)
+              setPausedMidReplay(true)
               setCursorStep(Number(e.target.value))
             }}
             className="pravah-slider flex-1"
