@@ -11,7 +11,9 @@ __pycache__/
 
 # Frontend / Node
 node_modules/
+frontend/node_modules/
 dist/
+frontend/dist/
 build/
 
 # Secrets & OS
@@ -22,6 +24,7 @@ Thumbs.db
 
 # Databases & temporary simulator artifacts
 *.db
+pravah.db
 *.sqlite3
 *.rpt
 *.bin

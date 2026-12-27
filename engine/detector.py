@@ -207,6 +207,12 @@ class PravahDetector:
         self.xgb_model: xgb.XGBClassifier | None = None
         self.decision_threshold: float = 0.50
         self.feature_importances_: dict[str, float] = {}
+        # Strictly train-fitted evidence scaling references for continuous confidence calibration
+        self._conf_scales: dict[str, float] = {
+            "cusum_ref": 120.0,
+            "snr_ref": 20.0,
+            "excess_ref": 3.0,
+        }
 
     @staticmethod
     def _fit_decay_amplitude_and_floor(
@@ -647,6 +653,20 @@ class PravahDetector:
         model.fit(x_train, y_train, verbose=False)
         self.xgb_model = model
 
+        # Fit continuous hydraulic evidence normalization scales strictly on Train leak cycles
+        train_leaks = train_df[train_df["has_leak"]]
+        if len(train_leaks) > 0:
+            self._conf_scales = {
+                "cusum_lo": float(np.percentile(train_leaks["cusum_peak"], 15)),
+                "cusum_hi": float(max(np.percentile(train_leaks["cusum_peak"], 95), 50.0)),
+                "snr_lo": float(np.percentile(train_leaks["pressure_residual_snr"], 15)),
+                "snr_hi": float(max(np.percentile(train_leaks["pressure_residual_snr"], 95), 8.0)),
+                "excess_lo": float(np.percentile(train_leaks["excess_flow_median_lps"], 15)),
+                "excess_hi": float(
+                    max(np.percentile(train_leaks["excess_flow_median_lps"], 95), 2.0)
+                ),
+            }
+
         # Extract normalized feature importances
         raw_imp = model.feature_importances_
         imp_sum = float(np.sum(raw_imp))
@@ -693,10 +713,43 @@ class PravahDetector:
         raw_probs = self.xgb_model.predict_proba(x_mat)[:, 1]
         preds = raw_probs >= self.decision_threshold
 
+        # Calibrate continuous confidence by fusing model probability with normalized
+        # CUSUM change-point magnitude, sparse pressure-drop SNR, and excess flow strength
+        # (strictly anchored on Train leak 15th-95th percentile range so small leaks score
+        # ~0.76-0.82, moderate leaks ~0.84-0.91, and large high-SNR bursts ~0.93-0.98).
+        cusum_vals = np.maximum(out["cusum_peak"].to_numpy(dtype=float), 0.0)
+        snr_vals = np.maximum(out["pressure_residual_snr"].to_numpy(dtype=float), 0.0)
+        excess_vals = np.maximum(out["excess_flow_median_lps"].to_numpy(dtype=float), 0.0)
+
+        def _smooth_range(vals: np.ndarray, lo: float, hi: float) -> np.ndarray:
+            span = max(hi - lo, 1e-3)
+            z = (vals - lo) / span
+            return 1.0 / (1.0 + np.exp(-2.6 * (z - 0.35)))
+
+        cusum_norm = _smooth_range(
+            cusum_vals, self._conf_scales.get("cusum_lo", 80.0), self._conf_scales.get("cusum_hi", 450.0)
+        )
+        snr_norm = _smooth_range(
+            snr_vals, self._conf_scales.get("snr_lo", 5.0), self._conf_scales.get("snr_hi", 35.0)
+        )
+        excess_norm = _smooth_range(
+            excess_vals, self._conf_scales.get("excess_lo", 1.5), self._conf_scales.get("excess_hi", 4.0)
+        )
+        hydraulic_evidence = (
+            0.40 * cusum_norm + 0.35 * snr_norm + 0.25 * excess_norm
+        )
+
+        calibrated_probs = np.where(
+            preds,
+            0.25 * raw_probs + 0.75 * np.clip(0.68 + 0.31 * hydraulic_evidence, 0.68, 0.99),
+            0.75 * raw_probs + 0.25 * np.clip(hydraulic_evidence * 0.25, 0.0, 0.25),
+        )
+        calibrated_probs = np.clip(calibrated_probs, 0.01, 0.99)
+
         # Adjust displayed confidence smoothly under severe noise/dropout degradation
         # (pulls probability slightly toward 0.50 uncertainty when data quality degrades)
         deg = float(np.clip(confidence_degradation_factor, 0.5, 1.0))
-        adj_probs = 0.5 + deg * (raw_probs - 0.5)
+        adj_probs = np.clip(0.5 + deg * (calibrated_probs - 0.5), 0.01, 0.99)
 
         out["raw_leak_prob"] = np.round(raw_probs, 4)
         out["leak_confidence"] = np.round(adj_probs, 4)

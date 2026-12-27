@@ -250,6 +250,7 @@ def run_benchmark_pipeline(
     regenerate: bool = False,
     seed: int = 42,
     verbose: bool = True,
+    sync_frontend_data: bool | None = None,
 ) -> tuple[dict[str, Any], dict[str, Any]]:
     """Execute full Milestone 1 pipeline and write JSON artifacts."""
     cache_path = Path(cache_dir)
@@ -489,12 +490,22 @@ def run_benchmark_pipeline(
         "noise_dropout_sensitivity": sensitivity_results,
     }
 
-    (artifacts_path / "benchmark_report.json").write_text(
-        json.dumps(benchmark_report, indent=2), encoding="utf-8"
+    report_json = json.dumps(benchmark_report, indent=2)
+    bundle_json = json.dumps(demo_bundle, indent=2)
+    (artifacts_path / "benchmark_report.json").write_text(report_json, encoding="utf-8")
+    (artifacts_path / "demo_bundle.json").write_text(bundle_json, encoding="utf-8")
+
+    # Auto-sync static snapshots into frontend/public/data/ for Vercel-proof dual-mode loading
+    should_sync = (
+        sync_frontend_data
+        if sync_frontend_data is not None
+        else (artifacts_path.resolve() == (Path(__file__).resolve().parent.parent / "artifacts").resolve())
     )
-    (artifacts_path / "demo_bundle.json").write_text(
-        json.dumps(demo_bundle, indent=2), encoding="utf-8"
-    )
+    if should_sync:
+        frontend_data_dir = Path(__file__).resolve().parent.parent / "frontend" / "public" / "data"
+        frontend_data_dir.mkdir(parents=True, exist_ok=True)
+        (frontend_data_dir / "benchmark_report.json").write_text(report_json, encoding="utf-8")
+        (frontend_data_dir / "demo_bundle.json").write_text(bundle_json, encoding="utf-8")
 
     if verbose:
         _print_terminal_report(benchmark_report, artifacts_path)
