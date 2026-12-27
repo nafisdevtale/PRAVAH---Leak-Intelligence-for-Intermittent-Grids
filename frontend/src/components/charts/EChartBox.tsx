@@ -9,11 +9,12 @@ interface EChartBoxProps {
 }
 
 /**
- * HiDPI Retina-crisp Apache ECharts container with automatic ResizeObserver support.
+ * Responsive HiDPI Apache ECharts container with ResizeObserver and reduced-motion awareness.
+ * Strictly constrained to `min-w-0 max-w-full overflow-hidden` to prevent mobile horizontal overflow.
  */
 export function EChartBox({
   option,
-  height = 300,
+  height = 280,
   className = '',
   onPointClick,
 }: EChartBoxProps) {
@@ -45,7 +46,13 @@ export function EChartBox({
   useEffect(() => {
     const instance = chartRef.current
     if (!instance) return
-    instance.setOption(option, { notMerge: true, lazyUpdate: true })
+    const reduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    instance.setOption(
+      reduced ? { ...option, animation: false } : option,
+      { notMerge: true, lazyUpdate: true }
+    )
   }, [option])
 
   useEffect(() => {
@@ -61,7 +68,7 @@ export function EChartBox({
     <div
       ref={containerRef}
       style={{ height: typeof height === 'number' ? `${height}px` : height }}
-      className={`w-full ${className}`}
+      className={`min-w-0 w-full max-w-full overflow-hidden ${className}`}
     />
   )
 }

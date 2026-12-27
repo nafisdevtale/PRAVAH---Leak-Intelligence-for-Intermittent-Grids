@@ -24,6 +24,10 @@ interface UtilityStore {
   mobileDrawerOpen: boolean
   inspectedItem: InspectedItem | null
 
+  // 6-step interactive guided demo walkthrough
+  demoOpen: boolean
+  demoStep: number
+
   setZoneScope: (scope: ZoneScope) => void
   setActiveZone: (zone: ConcreteZone) => void
   setSelectedDay: (day: number) => void
@@ -35,6 +39,10 @@ interface UtilityStore {
   setMobileDrawerOpen: (open: boolean) => void
   setInspectedItem: (item: InspectedItem | null) => void
   focusZoneDay: (zone: ConcreteZone, day: number) => void
+
+  startDemo: (step?: number) => void
+  goToDemoStep: (step: number) => void
+  closeDemo: () => void
 }
 
 /** Pick ~60% through the Steady Supply (PRESSURIZED) stage so live flow/pressure appear immediately. */
@@ -51,7 +59,7 @@ export function getMidSteadySupplyStep(wf: CycleWaveform | undefined): number {
 }
 
 export const usePravahStore = create<UtilityStore>((set) => ({
-  zoneScope: 'DMA-2',
+  zoneScope: 'ALL',
   activeZone: 'DMA-2',
   selectedDay: 18,
   replayStep: 36,
@@ -61,6 +69,9 @@ export const usePravahStore = create<UtilityStore>((set) => ({
   sidebarCollapsed: false,
   mobileDrawerOpen: false,
   inspectedItem: null,
+
+  demoOpen: false,
+  demoStep: 0,
 
   setZoneScope: (scope) =>
     set((state) => ({
@@ -108,4 +119,8 @@ export const usePravahStore = create<UtilityStore>((set) => ({
       pausedMidReplay: false,
       inspectedItem: null,
     }),
+
+  startDemo: (step = 0) => set({ demoOpen: true, demoStep: step }),
+  goToDemoStep: (step) => set({ demoOpen: true, demoStep: Math.max(0, Math.min(5, step)) }),
+  closeDemo: () => set({ demoOpen: false }),
 }))

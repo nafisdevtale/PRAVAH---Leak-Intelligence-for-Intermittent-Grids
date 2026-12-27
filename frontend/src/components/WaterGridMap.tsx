@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Layers, LocateFixed, Minus, Plus, Tag } from 'lucide-react'
+import { LocateFixed, Minus, Plus } from 'lucide-react'
 import { cn } from '../lib/cn'
 import { formatAreaLabel } from './ui/Primitives'
 import type { ConcreteZone, InspectedItem, ZoneScope } from '../store/usePravahStore'
@@ -11,6 +11,7 @@ interface WaterGridMapProps {
   activeZone: ConcreteZone
   onSelectZone: (zone: ConcreteZone) => void
   onInspect: (item: InspectedItem) => void
+  selectedAssetId?: string | null
   currentPhase: HydraulicPhase
   leakActive: boolean
   top1AreaId: string
@@ -20,6 +21,8 @@ interface WaterGridMapProps {
   sensorDrops: Record<string, number>
   currentInletP: number
   currentTailP: number
+  heightClassName?: string
+  headerExtra?: React.ReactNode
 }
 
 interface Pt {
@@ -27,36 +30,34 @@ interface Pt {
   y: number
 }
 
-const ZONE_PALETTE: Record<
+const ZONE_STYLE: Record<
   string,
   { fill: string; activeFill: string; stroke: string; activeStroke: string }
 > = {
   'DMA-1': {
-    fill: 'rgba(224, 242, 254, 0.36)',
-    activeFill: 'rgba(186, 230, 253, 0.42)',
-    stroke: '#CBD5E1',
-    activeStroke: '#0EA5E9',
-  },
-  'DMA-2': {
-    fill: 'rgba(204, 251, 241, 0.34)',
-    activeFill: 'rgba(153, 246, 228, 0.36)',
-    stroke: '#CBD5E1',
-    activeStroke: '#0D9488',
-  },
-  'DMA-3': {
-    fill: 'rgba(224, 231, 255, 0.34)',
-    activeFill: 'rgba(199, 210, 254, 0.38)',
+    fill: 'rgba(224, 242, 254, 0.34)',
+    activeFill: 'rgba(224, 242, 254, 0.56)',
     stroke: '#CBD5E1',
     activeStroke: '#0369A1',
   },
+  'DMA-2': {
+    fill: 'rgba(207, 250, 254, 0.32)',
+    activeFill: 'rgba(207, 250, 254, 0.52)',
+    stroke: '#CBD5E1',
+    activeStroke: '#0891B2',
+  },
+  'DMA-3': {
+    fill: 'rgba(241, 245, 249, 0.58)',
+    activeFill: 'rgba(224, 242, 254, 0.45)',
+    stroke: '#CBD5E1',
+    activeStroke: '#0284C7',
+  },
 }
 
-/** Monotone-chain 2D convex hull for smooth rounded DMA zone boundaries. */
 function convexHull(points: Pt[]): Pt[] {
   if (points.length <= 3) return points
   const pts = [...points].sort((a, b) => (a.x === b.x ? a.y - b.y : a.x - b.x))
   const cross = (o: Pt, a: Pt, b: Pt) => (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x)
-
   const lower: Pt[] = []
   for (const p of pts) {
     while (lower.length >= 2 && cross(lower[lower.length - 2], lower[lower.length - 1], p) <= 0) {
@@ -110,6 +111,7 @@ export function WaterGridMap({
   activeZone,
   onSelectZone,
   onInspect,
+  selectedAssetId,
   currentPhase,
   leakActive,
   top1AreaId,
@@ -119,6 +121,8 @@ export function WaterGridMap({
   sensorDrops,
   currentInletP,
   currentTailP,
+  heightClassName = 'h-[430px] sm:h-[490px]',
+  headerExtra,
 }: WaterGridMapProps) {
   const { pipes, nodes, zoneHulls } = useMemo(() => {
     const pipeList: {
@@ -193,7 +197,7 @@ export function WaterGridMap({
     }
 
     const hulls = Object.entries(ptsByZone).map(([dmaId, pts]) => {
-      const expanded = expandHull(convexHull(pts), 74)
+      const expanded = expandHull(convexHull(pts), 72)
       const minY = Math.min(...expanded.map((pt) => pt.y))
       const avgX = expanded.reduce((s, pt) => s + pt.x, 0) / Math.max(expanded.length, 1)
       return {
@@ -209,13 +213,17 @@ export function WaterGridMap({
   }, [bundle])
 
   const wrapRef = useRef<HTMLDivElement | null>(null)
-  const [cam, setCam] = useState({ tx: 0, ty: 0, scale: 0.5 })
+  const [cam, setCam] = useState({ tx: 0, ty: 0, scale: 0.45 })
   const [dragging, setDragging] = useState(false)
   const dragOrigin = useRef({ px: 0, py: 0, tx: 0, ty: 0 })
   const [hoveredPipeId, setHoveredPipeId] = useState<string | null>(null)
   const [hoveredNodeId, setHoveredNodeId] = useState<string | null>(null)
-  const [showHalos, setShowHalos] = useState(true)
-  const [showSensorTags, setShowSensorTags] = useState(true)
+
+  // Explicit 4-layer map controls
+  const [showZones, setShowZones] = useState(true)
+  const [showFlow, setShowFlow] = useState(true)
+  const [showSensors, setShowSensors] = useState(true)
+  const [showLabels, setShowLabels] = useState(true)
 
   const fitToScope = (target: ZoneScope) => {
     const el = wrapRef.current
@@ -226,31 +234,36 @@ export function WaterGridMap({
     const scopedNodes = target === 'ALL' ? nodes : nodes.filter((n) => n.dmaId === target)
     if (scopedNodes.length === 0) return
 
-    const pad = target === 'ALL' ? 132 : 120
-    const minX = Math.min(...scopedNodes.map((n) => n.x)) - pad
-    const maxX = Math.max(...scopedNodes.map((n) => n.x)) + pad
-    const minY = Math.min(...scopedNodes.map((n) => n.y)) - pad - 24
-    const maxY = Math.max(...scopedNodes.map((n) => n.y)) + pad + 28
+    const padX = target === 'ALL' ? 140 : 145
+    const padY = target === 'ALL' ? 120 : 125
+    const minX = Math.min(...scopedNodes.map((n) => n.x)) - padX
+    const maxX = Math.max(...scopedNodes.map((n) => n.x)) + padX
+    const minY = Math.min(...scopedNodes.map((n) => n.y)) - padY - 22
+    const maxY = Math.max(...scopedNodes.map((n) => n.y)) + padY + 18
 
     const worldW = Math.max(maxX - minX, 240)
     const worldH = Math.max(maxY - minY, 240)
-    const scale = Math.min((rect.width - 48) / worldW, (rect.height - 76) / worldH)
+    const scale = Math.min((rect.width - 28) / worldW, (rect.height - 28) / worldH)
     const cx = 0.5 * (minX + maxX)
     const cy = 0.5 * (minY + maxY)
     setCam({
-      scale: Math.max(0.16, Math.min(2.6, scale)),
+      scale: Math.max(0.12, Math.min(2.5, scale)),
       tx: rect.width * 0.5 - cx * scale,
-      ty: rect.height * 0.49 - cy * scale,
+      ty: rect.height * 0.5 - cy * scale,
     })
   }
 
   useEffect(() => {
-    fitToScope(zoneScope)
+    // Fit on mount and whenever container resizes or scope changes
+    const raf = window.requestAnimationFrame(() => fitToScope(zoneScope))
     const el = wrapRef.current
-    if (!el) return
+    if (!el) return () => window.cancelAnimationFrame(raf)
     const ro = new ResizeObserver(() => fitToScope(zoneScope))
     ro.observe(el)
-    return () => ro.disconnect()
+    return () => {
+      window.cancelAnimationFrame(raf)
+      ro.disconnect()
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [zoneScope, nodes])
 
@@ -261,7 +274,7 @@ export function WaterGridMap({
     const ox = cx ?? rect.width / 2
     const oy = cy ?? rect.height / 2
     setCam((prev) => {
-      const nextScale = Math.max(0.15, Math.min(3.5, prev.scale * factor))
+      const nextScale = Math.max(0.12, Math.min(3.5, prev.scale * factor))
       const ratio = nextScale / prev.scale
       return {
         scale: nextScale,
@@ -297,53 +310,57 @@ export function WaterGridMap({
   }, [leakActive, pipes, activeZone, top1PipeId, top2PipeId, top1AreaId, top2AreaId])
 
   const flowAnimClass =
-    currentPhase === 'FILLING_SURGE'
-      ? 'water-flow-surge'
-      : currentPhase === 'PRESSURIZED'
-        ? 'water-flow-steady'
-        : ''
+    !showFlow
+      ? ''
+      : currentPhase === 'FILLING_SURGE'
+        ? 'flow-dash-surge'
+        : currentPhase === 'PRESSURIZED'
+          ? 'flow-dash-steady'
+          : ''
 
-  const inv = 1 / cam.scale
+  const inv = 1 / Math.max(cam.scale, 0.12)
 
   return (
-    <div className="bento-card relative flex h-full min-h-[520px] w-full flex-col overflow-hidden">
-      {/* Subtle Top-Left GIS Schematic Frame Tag */}
-      <div className="pointer-events-none absolute left-3.5 top-3.5 z-10 flex items-center gap-2 rounded-full border border-slate-200/85 bg-white/90 px-3 py-1 text-xs font-semibold text-slate-700 shadow-2xs backdrop-blur-md">
-        <span className="h-2 w-2 rounded-full bg-[#0EA5E9]" />
-        <span>Hydraulic Schematic</span>
-        <span className="font-mono-num text-slate-400">
-          · {bundle.dataset_summary.num_pressure_sensors} Loggers
-        </span>
+    <div className="panel flex min-w-0 flex-col overflow-hidden">
+      {/* Structured Map Header Bar — Clean Layer Toggles, Zero Overlap on Mobile */}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2.5">
+        <div className="flex min-w-0 items-center gap-2">
+          <span className="truncate text-xs font-bold text-[#0B1F3A]">
+            Network Schematic
+          </span>
+          <span className="hidden font-mono-num text-xs text-[#64748B] sm:inline">
+            · {bundle.dataset_summary.num_dmas} DMAs · {bundle.dataset_summary.num_pressure_sensors}/
+            {bundle.dataset_summary.num_demand_junctions} sensors
+          </span>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-1.5">
+          {[
+            { key: 'Zones', active: showZones, toggle: () => setShowZones((v) => !v) },
+            { key: 'Flow', active: showFlow, toggle: () => setShowFlow((v) => !v) },
+            { key: 'Sensors', active: showSensors, toggle: () => setShowSensors((v) => !v) },
+            { key: 'Labels', active: showLabels, toggle: () => setShowLabels((v) => !v) },
+          ].map((layer) => (
+            <button
+              key={layer.key}
+              type="button"
+              aria-pressed={layer.active}
+              onClick={layer.toggle}
+              className={cn(
+                'rounded-md border px-2 py-0.5 text-[11px] font-semibold transition-colors',
+                layer.active
+                  ? 'border-[#0369A1] bg-[#E0F2FE] text-[#0369A1]'
+                  : 'border-[#CBD5E1] bg-white text-[#64748B] hover:text-[#0B1F3A]'
+              )}
+            >
+              {layer.key}
+            </button>
+          ))}
+          {headerExtra}
+        </div>
       </div>
 
-      {/* Top-Right Compact Layer Toggle Pill */}
-      <div className="absolute right-3.5 top-3.5 z-10 flex items-center gap-1 rounded-full border border-slate-200/85 bg-white/90 p-1 shadow-2xs backdrop-blur-md">
-        <button
-          type="button"
-          onClick={() => setShowHalos((v) => !v)}
-          className={cn(
-            'inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold transition',
-            showHalos ? 'bg-[#0C2340] text-white' : 'text-slate-600 hover:text-slate-900'
-          )}
-          title="Toggle DMA sector halos"
-        >
-          <Layers className="h-3 w-3" />
-          Zones
-        </button>
-        <button
-          type="button"
-          onClick={() => setShowSensorTags((v) => !v)}
-          className={cn(
-            'inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold transition',
-            showSensorTags ? 'bg-[#0C2340] text-white' : 'text-slate-600 hover:text-slate-900'
-          )}
-          title="Toggle live pressure tags"
-        >
-          <Tag className="h-3 w-3" />
-          Heads
-        </button>
-      </div>
-
+      {/* Interactive Pan/Zoom Vector SVG Canvas */}
       <div
         ref={wrapRef}
         onWheel={handleWheel}
@@ -364,94 +381,55 @@ export function WaterGridMap({
         onPointerUp={() => setDragging(false)}
         onPointerLeave={() => setDragging(false)}
         className={cn(
-          'gis-canvas relative flex-1 select-none',
+          'gis-schematic-canvas relative w-full select-none overflow-hidden',
+          heightClassName,
           dragging ? 'cursor-grabbing' : 'cursor-grab'
         )}
       >
-        <svg className="h-full w-full" aria-label="Interactive municipal water pipe schematic">
-          <defs>
-            <radialGradient id="top1HeatHalo" cx="50%" cy="50%" r="50%">
-              <stop offset="0%" stopColor="#E11D48" stopOpacity="0.34" />
-              <stop offset="52%" stopColor="#E11D48" stopOpacity="0.12" />
-              <stop offset="100%" stopColor="#E11D48" stopOpacity="0" />
-            </radialGradient>
-            <radialGradient id="top2HeatHalo" cx="50%" cy="50%" r="50%">
-              <stop offset="0%" stopColor="#D97706" stopOpacity="0.28" />
-              <stop offset="52%" stopColor="#D97706" stopOpacity="0.1" />
-              <stop offset="100%" stopColor="#D97706" stopOpacity="0" />
-            </radialGradient>
-          </defs>
-
+        <svg
+          className="block h-full w-full"
+          role="img"
+          aria-label="Interactive municipal water network topology map"
+        >
           <g
             transform={`translate(${cam.tx.toFixed(1)}, ${cam.ty.toFixed(1)}) scale(${cam.scale.toFixed(4)})`}
-            style={{
-              transition: dragging ? 'none' : 'transform 260ms cubic-bezier(0.22, 1, 0.36, 1)',
-            }}
           >
-            {/* DMA District Boundary Polygons */}
-            {showHalos &&
+            {/* DMA Boundary Polygons */}
+            {showZones &&
               zoneHulls.map((hull) => {
                 const isSelected = hull.dmaId === activeZone
-                const pal = ZONE_PALETTE[hull.dmaId] ?? ZONE_PALETTE['DMA-1']
+                const st = ZONE_STYLE[hull.dmaId] ?? ZONE_STYLE['DMA-1']
                 return (
                   <g key={hull.dmaId}>
                     <path
                       d={hull.pathD}
-                      fill={isSelected ? pal.activeFill : pal.fill}
-                      stroke={isSelected ? pal.activeStroke : pal.stroke}
+                      fill={isSelected ? st.activeFill : st.fill}
+                      stroke={isSelected ? st.activeStroke : st.stroke}
                       strokeWidth={(isSelected ? 1.8 : 1.2) * inv}
                       strokeDasharray={isSelected ? undefined : `${6 * inv} ${4 * inv}`}
                       data-hit="true"
-                      className="cursor-pointer transition-colors"
+                      className="cursor-pointer"
                       onClick={() => onSelectZone(hull.dmaId)}
                     />
-                    <text
-                      x={hull.labelX}
-                      y={hull.labelY}
-                      textAnchor="middle"
-                      fill={isSelected ? '#0C2340' : '#64748B'}
-                      fontSize={12.5 * inv}
-                      fontWeight={700}
-                      fontFamily="Plus Jakarta Sans, sans-serif"
-                      style={{ pointerEvents: 'none' }}
-                    >
-                      {hull.dmaId} · {hull.name}
-                    </text>
+                    {showLabels && (
+                      <text
+                        x={hull.labelX}
+                        y={hull.labelY}
+                        textAnchor="middle"
+                        fill={isSelected ? '#0B1F3A' : '#64748B'}
+                        fontSize={12.5 * inv}
+                        fontWeight={700}
+                        fontFamily="Inter, sans-serif"
+                        style={{ pointerEvents: 'none' }}
+                      >
+                        {hull.dmaId} · {hull.name}
+                      </text>
+                    )}
                   </g>
                 )
               })}
 
-            {/* Soft Radial Heat Halos + Concentric Radar Ring Behind Suspect Branches */}
-            {top2Callout && (
-              <circle
-                cx={top2Callout.x}
-                cy={top2Callout.y}
-                r={76 * inv}
-                fill="url(#top2HeatHalo)"
-                style={{ pointerEvents: 'none' }}
-              />
-            )}
-            {top1Callout && (
-              <g style={{ pointerEvents: 'none' }}>
-                <circle
-                  cx={top1Callout.x}
-                  cy={top1Callout.y}
-                  r={94 * inv}
-                  fill="url(#top1HeatHalo)"
-                />
-                <circle
-                  cx={top1Callout.x}
-                  cy={top1Callout.y}
-                  r={38 * inv}
-                  fill="none"
-                  stroke="#E11D48"
-                  strokeWidth={2 * inv}
-                  className="leak-radar-ring"
-                />
-              </g>
-            )}
-
-            {/* Layered Precision Conduits */}
+            {/* Pipe Segments */}
             {pipes.map((p) => {
               const isSelectedZone = p.dmaId === activeZone
               const isTop1 =
@@ -459,29 +437,30 @@ export function WaterGridMap({
               const isTop2 =
                 leakActive && isSelectedZone && top2AreaId !== '' && p.areaId === top2AreaId
               const isHovered = hoveredPipeId === p.id
+              const isPicked = selectedAssetId === p.id
               const isActiveFlow =
                 isSelectedZone &&
                 (currentPhase === 'FILLING_SURGE' || currentPhase === 'PRESSURIZED')
 
-              const diamScale = p.isFeeder ? 1.35 : p.diameterMm >= 120 ? 1.15 : 0.94
+              const diamScale = p.isFeeder ? 1.3 : p.diameterMm >= 120 ? 1.12 : 0.92
               const baseWidth =
                 (isTop1
                   ? p.id === top1PipeId
-                    ? 6.4
-                    : 5
+                    ? 6
+                    : 4.8
                   : isTop2
-                    ? 4.6
+                    ? 4.4
                     : isSelectedZone
-                      ? 3.8 * diamScale
-                      : 2.3 * diamScale) * inv
+                      ? 3.6 * diamScale
+                      : 2.2 * diamScale) * inv
 
               const innerColor = isTop1
-                ? '#E11D48'
+                ? '#DC2626'
                 : isTop2
                   ? '#D97706'
                   : isSelectedZone
                     ? currentPhase === 'OFF_EMPTY'
-                      ? '#CBD5E1'
+                      ? '#94A3B8'
                       : '#0369A1'
                     : '#CBD5E1'
 
@@ -510,28 +489,16 @@ export function WaterGridMap({
                     stroke="transparent"
                     strokeWidth={18 * inv}
                   />
-                  {isActiveFlow && !isTop1 && !isTop2 && (
-                    <line
-                      x1={p.x1}
-                      y1={p.y1}
-                      x2={p.x2}
-                      y2={p.y2}
-                      stroke="#38BDF8"
-                      strokeWidth={baseWidth + 5.5 * inv}
-                      strokeOpacity={0.2}
-                      strokeLinecap="round"
-                    />
-                  )}
                   {isTop1 && (
                     <line
                       x1={p.x1}
                       y1={p.y1}
                       x2={p.x2}
                       y2={p.y2}
-                      stroke="#E11D48"
+                      stroke="#DC2626"
                       strokeWidth={13 * inv}
-                      strokeOpacity={0.22}
                       strokeLinecap="round"
+                      className="leak-highlight-pulse"
                     />
                   )}
                   {isTop2 && (
@@ -542,34 +509,43 @@ export function WaterGridMap({
                       y2={p.y2}
                       stroke="#D97706"
                       strokeWidth={10 * inv}
-                      strokeOpacity={0.18}
+                      strokeOpacity={0.2}
                       strokeLinecap="round"
                     />
                   )}
-                  {/* Architectural white conduit casing */}
+                  {isPicked && (
+                    <line
+                      x1={p.x1}
+                      y1={p.y1}
+                      x2={p.x2}
+                      y2={p.y2}
+                      stroke="#0B1F3A"
+                      strokeWidth={baseWidth + 5 * inv}
+                      strokeOpacity={0.28}
+                      strokeLinecap="round"
+                    />
+                  )}
                   <line
                     x1={p.x1}
                     y1={p.y1}
                     x2={p.x2}
                     y2={p.y2}
                     stroke="#FFFFFF"
-                    strokeWidth={baseWidth + 2.4 * inv}
+                    strokeWidth={baseWidth + 2.2 * inv}
                     strokeLinecap="round"
                     strokeOpacity={isSelectedZone ? 0.94 : 0.6}
                   />
-                  {/* Main inner pipe stroke */}
                   <line
                     x1={p.x1}
                     y1={p.y1}
                     x2={p.x2}
                     y2={p.y2}
-                    stroke={isHovered ? '#0C2340' : innerColor}
-                    strokeWidth={isHovered ? baseWidth * 1.32 : baseWidth}
+                    stroke={isHovered || isPicked ? '#0B1F3A' : innerColor}
+                    strokeWidth={isHovered || isPicked ? baseWidth * 1.28 : baseWidth}
                     strokeOpacity={isSelectedZone ? 0.98 : 0.72}
                     strokeLinecap="round"
                   />
-                  {/* Animated directional flow pulses */}
-                  {isActiveFlow && !p.isFeeder && (
+                  {showFlow && isActiveFlow && !p.isFeeder && (
                     <line
                       x1={p.x1}
                       y1={p.y1}
@@ -577,14 +553,14 @@ export function WaterGridMap({
                       y2={p.y2}
                       stroke={
                         isTop1
-                          ? '#FFE4E6'
+                          ? '#FEE2E2'
                           : isTop2
                             ? '#FEF3C7'
                             : currentPhase === 'FILLING_SURGE'
                               ? '#FEF3C7'
                               : '#BAE6FD'
                       }
-                      strokeWidth={1.8 * inv}
+                      strokeWidth={1.7 * inv}
                       strokeLinecap="round"
                       className={flowAnimClass}
                     />
@@ -593,14 +569,15 @@ export function WaterGridMap({
               )
             })}
 
-            {/* Valves, 12 Sparse Pressure Loggers & Unmonitored Junctions */}
+            {/* Valves, Sparse Pressure Loggers, and Unmonitored Junctions */}
             {nodes.map((n) => {
               const isSelectedZone = n.dmaId === activeZone
               const pDrop = sensorDrops[n.id] ?? 0
               const isHovered = hoveredNodeId === n.id
+              const isPicked = selectedAssetId === n.id
 
               if (n.isInlet) {
-                const sz = 12.5 * inv
+                const sz = 11.5 * inv
                 return (
                   <g
                     key={n.id}
@@ -623,35 +600,49 @@ export function WaterGridMap({
                         y={-sz / 2}
                         width={sz}
                         height={sz}
-                        rx={3 * inv}
-                        fill={isSelectedZone ? '#0C2340' : '#94A3B8'}
+                        rx={2.5 * inv}
+                        fill={isSelectedZone ? '#0B1F3A' : '#94A3B8'}
                         stroke="#FFFFFF"
                         strokeWidth={2 * inv}
                       />
                     </g>
-                    <text
-                      x={n.x}
-                      y={n.y - 12 * inv}
-                      textAnchor="middle"
-                      fill={isSelectedZone ? '#0C2340' : '#64748B'}
-                      fontSize={10.5 * inv}
-                      fontWeight={700}
-                      fontFamily="Plus Jakarta Sans, sans-serif"
-                    >
-                      PRV
-                    </text>
+                    {showLabels && isSelectedZone && zoneScope !== 'ALL' && (
+                      <g transform={`translate(${n.x}, ${n.y - 22 * inv})`} style={{ pointerEvents: 'none' }}>
+                        <rect
+                          x={-20 * inv}
+                          y={-9 * inv}
+                          width={40 * inv}
+                          height={16 * inv}
+                          rx={4 * inv}
+                          fill="#FFFFFF"
+                          stroke="#CBD5E1"
+                          strokeWidth={1 * inv}
+                        />
+                        <text
+                          x={0}
+                          y={2.5 * inv}
+                          textAnchor="middle"
+                          fill="#0B1F3A"
+                          fontSize={10 * inv}
+                          fontWeight={700}
+                          fontFamily="JetBrains Mono, monospace"
+                        >
+                          PRV
+                        </text>
+                      </g>
+                    )}
                   </g>
                 )
               }
 
-              if (n.isSensor) {
+              if (n.isSensor && showSensors) {
                 const ringColor =
                   leakActive && isSelectedZone && pDrop >= 0.75
-                    ? '#E11D48'
+                    ? '#DC2626'
                     : leakActive && isSelectedZone && pDrop >= 0.35
                       ? '#D97706'
                       : '#0369A1'
-                const rOuter = (isSelectedZone ? (isHovered ? 10.5 : 8.2) : 5.5) * inv
+                const rOuter = (isSelectedZone ? (isHovered || isPicked ? 10 : 7.8) : 5.2) * inv
                 const estP = n.isTail
                   ? currentTailP
                   : Math.max(0, currentInletP - (3.2 + Math.max(0, pDrop)))
@@ -681,39 +672,42 @@ export function WaterGridMap({
                       cy={n.y}
                       r={rOuter}
                       fill="#FFFFFF"
-                      stroke={ringColor}
-                      strokeWidth={2.6 * inv}
+                      stroke={isPicked ? '#0B1F3A' : ringColor}
+                      strokeWidth={2.5 * inv}
                       strokeOpacity={isSelectedZone ? 1 : 0.55}
                     />
                     <circle
                       cx={n.x}
                       cy={n.y}
-                      r={3.2 * inv}
+                      r={3 * inv}
                       fill={ringColor}
                       fillOpacity={isSelectedZone ? 1 : 0.55}
                     />
-                    {isSelectedZone && (isHovered || (showSensorTags && n.isTail)) && (
-                      <g transform={`translate(${n.x + 12 * inv}, ${n.y - 7 * inv})`}>
+                    {isSelectedZone && (isHovered || (showLabels && n.isTail)) && (
+                      <g
+                        transform={`translate(${n.x - 42 * inv}, ${n.y + 18 * inv})`}
+                        style={{ pointerEvents: 'none' }}
+                      >
                         <rect
                           x={0}
-                          y={-12 * inv}
-                          width={88 * inv}
-                          height={21 * inv}
-                          rx={10.5 * inv}
+                          y={-9 * inv}
+                          width={84 * inv}
+                          height={18 * inv}
+                          rx={5 * inv}
                           fill="#FFFFFF"
                           stroke="#CBD5E1"
-                          strokeWidth={1.2 * inv}
+                          strokeWidth={1.1 * inv}
                         />
                         <text
-                          x={9 * inv}
-                          y={2 * inv}
-                          fill="#0C2340"
-                          fontSize={10.5 * inv}
+                          x={42 * inv}
+                          y={3 * inv}
+                          textAnchor="middle"
+                          fill="#0B1F3A"
+                          fontSize={10 * inv}
                           fontWeight={600}
                           fontFamily="JetBrains Mono, monospace"
                         >
-                          {n.isTail ? 'Tail' : n.id.split('_')[1]} ·{' '}
-                          {currentPhase === 'OFF_EMPTY' ? '0.0m' : `${estP.toFixed(1)}m`}
+                          {n.isTail ? 'Tail' : n.id.split('_')[1]} {currentPhase === 'OFF_EMPTY' ? '0.0m' : `${estP.toFixed(1)}m`}
                         </text>
                       </g>
                     )}
@@ -726,10 +720,10 @@ export function WaterGridMap({
                   key={n.id}
                   cx={n.x}
                   cy={n.y}
-                  r={(isHovered ? 5.5 : 3.4) * inv}
-                  fill={isHovered ? '#0C2340' : isSelectedZone ? '#64748B' : '#CBD5E1'}
+                  r={(isHovered || isPicked ? 5.2 : 3.2) * inv}
+                  fill={isHovered || isPicked ? '#0B1F3A' : isSelectedZone ? '#64748B' : '#CBD5E1'}
                   stroke="#FFFFFF"
-                  strokeWidth={1.2 * inv}
+                  strokeWidth={1.1 * inv}
                   data-hit="true"
                   className="cursor-pointer"
                   onMouseEnter={() => setHoveredNodeId(n.id)}
@@ -746,59 +740,59 @@ export function WaterGridMap({
               )
             })}
 
-            {/* Crisp Ranked Suspect Pill Callouts */}
-            {top1Callout && (
+            {/* Ranked Leak Sector Callouts (readable, non-overlapping) */}
+            {showLabels && top1Callout && (
               <g
-                transform={`translate(${top1Callout.x}, ${top1Callout.y - 26 * inv})`}
+                transform={`translate(${top1Callout.x}, ${top1Callout.y - 24 * inv})`}
                 style={{ pointerEvents: 'none' }}
               >
                 <rect
-                  x={-75 * inv}
-                  y={-12.5 * inv}
-                  width={150 * inv}
-                  height={23 * inv}
-                  rx={11.5 * inv}
-                  fill="#E11D48"
+                  x={-72 * inv}
+                  y={-11.5 * inv}
+                  width={144 * inv}
+                  height={21 * inv}
+                  rx={6 * inv}
+                  fill="#B91C1C"
                   stroke="#FFFFFF"
-                  strokeWidth={1.6 * inv}
+                  strokeWidth={1.5 * inv}
                 />
                 <text
                   x={0}
-                  y={2.8 * inv}
+                  y={2.5 * inv}
                   textAnchor="middle"
                   fill="#FFFFFF"
                   fontSize={10.5 * inv}
                   fontWeight={700}
-                  fontFamily="Plus Jakarta Sans, sans-serif"
+                  fontFamily="Inter, sans-serif"
                 >
                   #1 · {top1Callout.label.replace(' Sector', '')}
                 </text>
               </g>
             )}
 
-            {top2Callout && (
+            {showLabels && top2Callout && (
               <g
-                transform={`translate(${top2Callout.x}, ${top2Callout.y + 24 * inv})`}
+                transform={`translate(${top2Callout.x}, ${top2Callout.y + 22 * inv})`}
                 style={{ pointerEvents: 'none' }}
               >
                 <rect
-                  x={-71 * inv}
-                  y={-11.5 * inv}
-                  width={142 * inv}
-                  height={21 * inv}
-                  rx={10.5 * inv}
+                  x={-68 * inv}
+                  y={-10.5 * inv}
+                  width={136 * inv}
+                  height={19.5 * inv}
+                  rx={6 * inv}
                   fill="#FFFBEB"
                   stroke="#D97706"
-                  strokeWidth={1.4 * inv}
+                  strokeWidth={1.3 * inv}
                 />
                 <text
                   x={0}
                   y={2.5 * inv}
                   textAnchor="middle"
                   fill="#92400E"
-                  fontSize={10.5 * inv}
+                  fontSize={10 * inv}
                   fontWeight={700}
-                  fontFamily="Plus Jakarta Sans, sans-serif"
+                  fontFamily="Inter, sans-serif"
                 >
                   #2 · {top2Callout.label.replace(' Sector', '')}
                 </text>
@@ -806,11 +800,13 @@ export function WaterGridMap({
             )}
           </g>
         </svg>
+      </div>
 
-        {/* Bottom-Left Frosted Legend Pill */}
-        <div className="pointer-events-none absolute bottom-3.5 left-3.5 z-10 flex flex-wrap items-center gap-x-3.5 gap-y-1 rounded-full border border-slate-200/85 bg-white/92 px-3.5 py-1.5 text-xs font-medium text-slate-600 shadow-2xs backdrop-blur-md">
+      {/* Structured Map Footer Bar — Legend + Pan/Zoom Controls (never collides on mobile) */}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-medium text-[#475569]">
           <span className="flex items-center gap-1.5">
-            <span className="inline-block h-2 w-2 rotate-45 bg-[#0C2340]" />
+            <span className="inline-block h-2 w-2 rotate-45 bg-[#0B1F3A]" />
             PRV
           </span>
           <span className="flex items-center gap-1.5">
@@ -818,25 +814,24 @@ export function WaterGridMap({
             Logger
           </span>
           <span className="flex items-center gap-1.5">
-            <span className="inline-block h-1.5 w-3.5 rounded-full bg-[#0369A1]" />
+            <span className="inline-block h-1 w-3 rounded bg-[#0369A1]" />
             Flow
           </span>
           <span className="flex items-center gap-1.5">
-            <span className="inline-block h-1.5 w-3.5 rounded-full bg-[#E11D48]" />
+            <span className="inline-block h-1 w-3 rounded bg-[#DC2626]" />
             #1 Leak
           </span>
           <span className="flex items-center gap-1.5">
-            <span className="inline-block h-1.5 w-3.5 rounded-full bg-[#D97706]" />
-            #2 Next
+            <span className="inline-block h-1 w-3 rounded bg-[#D97706]" />
+            #2 Suspect
           </span>
         </div>
 
-        {/* Bottom-Right Frosted Zoom & Fit Controls */}
-        <div className="absolute bottom-3.5 right-3.5 z-10 flex items-center gap-0.5 rounded-full border border-slate-200/85 bg-white/92 p-1 shadow-2xs backdrop-blur-md">
+        <div className="flex items-center gap-1">
           <button
             type="button"
             onClick={() => zoomAt(1.25)}
-            className="rounded-full p-1.5 text-slate-600 transition hover:bg-slate-100 hover:text-[#0C2340]"
+            className="rounded border border-[#CBD5E1] bg-white p-1 text-[#334155] transition-colors hover:bg-[#F1F5F9]"
             title="Zoom in"
             aria-label="Zoom in"
           >
@@ -845,20 +840,19 @@ export function WaterGridMap({
           <button
             type="button"
             onClick={() => zoomAt(0.8)}
-            className="rounded-full p-1.5 text-slate-600 transition hover:bg-slate-100 hover:text-[#0C2340]"
+            className="rounded border border-[#CBD5E1] bg-white p-1 text-[#334155] transition-colors hover:bg-[#F1F5F9]"
             title="Zoom out"
             aria-label="Zoom out"
           >
             <Minus className="h-3.5 w-3.5" />
           </button>
-          <div className="mx-0.5 h-3.5 w-px bg-slate-200" />
           <button
             type="button"
             onClick={() => fitToScope(zoneScope)}
-            className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-[#0C2340] transition hover:bg-sky-50 hover:text-[#0369A1]"
-            title="Fit active zone"
+            className="inline-flex items-center gap-1 rounded border border-[#CBD5E1] bg-white px-2 py-1 text-[11px] font-semibold text-[#0369A1] transition-colors hover:bg-[#F0F9FF]"
+            title="Fit selected zone"
           >
-            <LocateFixed className="h-3.5 w-3.5" />
+            <LocateFixed className="h-3 w-3" />
             Fit
           </button>
         </div>

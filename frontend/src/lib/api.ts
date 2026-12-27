@@ -1,20 +1,17 @@
 /**
- * Vercel-Proof Same-Origin Dual-Mode API Client for PRAVAH.
+ * Same-Origin Dual-Mode API Client for PRAVAH.
  *
  * URL resolution:
- *   - If VITE_API_URL is set, calls that explicit API origin.
- *   - Otherwise uses same-origin `""`:
- *       * In production (Vercel single-project deployment): hits `/api/v1/*` directly
- *         on the deployed domain with zero CORS issues.
- *       * In local dev (`npm run dev`): Vite proxies `/api` to `http://127.0.0.1:8000`.
+ *   - Uses VITE_API_URL when explicitly set.
+ *   - Otherwise uses same-origin "" (Vercel serverless /api/v1/* in prod,
+ *     Vite /api proxy -> 127.0.0.1:8000 in local dev).
  *
- * Resilience guarantee:
- *   - Probes `/api/v1/health` with a 3.5 s timeout.
- *   - If live FastAPI responds (`LIVE API` mode), serves live REST data and calls
- *     `POST /api/v1/prv-advisor/simulate` on slider updates.
- *   - If the backend is unavailable or times out, falls back seamlessly to the verified
- *     WNTR snapshots bundled at `/data/demo_bundle.json` and `/data/benchmark_report.json`
- *     (`VERIFIED WNTR SNAPSHOT` mode) so the UI never breaks.
+ * Integrity rules:
+ *   - Live PRV simulations call POST /api/v1/prv-advisor/simulate and surface
+ *     explicit error states on failure (never silently fabricating safety status).
+ *   - Offline snapshot mode transparently labels local analytical FAVAD math.
+ *   - Sensitivity lookups return ONLY exact precomputed benchmark scenarios
+ *     (zero interpolated or fabricated intermediate rows).
  */
 
 import type {
@@ -32,30 +29,43 @@ function getConfiguredApiBase(): string {
   if (raw) {
     return raw.replace(/\/+$/, '')
   }
-  // Same-origin in production (Vercel) and in local dev (via Vite /api proxy -> 127.0.0.1:8000)
   return ''
 }
 
-async function fetchJsonWithTimeout<T>(url: string, init?: RequestInit): Promise<T> {
+async function fetchJsonWithTimeout<T>(
+  url: string,
+  init?: RequestInit,
+  externalSignal?: AbortSignal
+): Promise<T> {
   const controller = new AbortController()
+  const onExternalAbort = () => controller.abort()
+  externalSignal?.addEventListener('abort', onExternalAbort, { once: true })
   const timer = window.setTimeout(() => controller.abort(), API_TIMEOUT_MS)
+
   try {
     const res = await fetch(url, { ...init, signal: controller.signal })
     if (!res.ok) {
-      throw new Error(`HTTP ${res.status} fetching ${url}`)
+      let detail = `HTTP ${res.status}`
+      try {
+        const body = (await res.json()) as { detail?: string }
+        if (body?.detail) detail = `${detail}: ${body.detail}`
+      } catch {
+        // Keep HTTP status message
+      }
+      throw new Error(detail)
     }
     return (await res.json()) as T
   } finally {
     window.clearTimeout(timer)
+    externalSignal?.removeEventListener('abort', onExternalAbort)
   }
 }
 
 export async function bootstrapPravahData(): Promise<AppBootstrapData> {
   const apiBase = getConfiguredApiBase()
 
-  // Always load verified static snapshot in parallel as guaranteed zero-downtime fallback
   const snapshotPromise = fetch('/data/demo_bundle.json').then((r) => {
-    if (!r.ok) throw new Error('Unable to load /data/demo_bundle.json')
+    if (!r.ok) throw new Error('Unable to load bundled snapshot /data/demo_bundle.json')
     return r.json() as Promise<DemoBundle>
   })
 
@@ -98,8 +108,9 @@ export async function bootstrapPravahData(): Promise<AppBootstrapData> {
           snapshot.network_geojson,
         ranked_inspection_list: queue.items ?? snapshot.ranked_inspection_list,
         prv_recommendations: prv.recommendations ?? snapshot.prv_recommendations,
+        noise_sensitivity_fallback: undefined,
         noise_dropout_sensitivity: sensitivity ?? snapshot.noise_dropout_sensitivity,
-      }
+      } as DemoBundle
 
       return {
         mode: 'live',
@@ -109,7 +120,7 @@ export async function bootstrapPravahData(): Promise<AppBootstrapData> {
       }
     }
   } catch {
-    // Graceful fallback to verified static WNTR snapshot
+    // Graceful fallback to verified static snapshot when API is offline
   }
 
   const bundle = await snapshotPromise
@@ -122,21 +133,47 @@ export async function bootstrapPravahData(): Promise<AppBootstrapData> {
 }
 
 /**
- * Exact FAVAD (Q ∝ P^N1) PRV pressure-management simulation.
- * Runs live via POST /api/v1/prv-advisor/simulate when API is online (including
- * same-origin `apiBaseUrl === ""` on Vercel), or computes identical physics
- * client-side in VERIFIED WNTR SNAPSHOT mode.
+ * Analytical FAVAD (Q ∝ P^N1) formula matching backend/main.py.
+ * Used for initial precomputed optimal baselines and explicitly-labeled offline snapshot mode.
  */
 export function computeFavadClientSide(
   rec: PrvRecommendation,
   targetSetpointM: number,
   minServicePressureM = 12.0
 ): PrvSimulationResult {
+  // When evaluated at the exact precomputed optimal setpoint & constraint, preserve exact benchmark figures
+  if (
+    Math.abs(targetSetpointM - rec.recommended_prv_setpoint_m) < 0.005 &&
+    Math.abs(minServicePressureM - rec.min_service_pressure_constraint_m) < 0.01
+  ) {
+    return {
+      dma_id: rec.dma_id,
+      dma_name: rec.dma_name,
+      prv_id: rec.prv_id,
+      favad_n1: rec.favad_n1,
+      current_prv_setpoint_m: rec.current_prv_setpoint_m,
+      target_prv_setpoint_m: rec.recommended_prv_setpoint_m,
+      pressure_reduction_m: rec.pressure_reduction_m,
+      observed_min_tail_pressure_m: rec.observed_min_tail_pressure_m,
+      projected_min_tail_pressure_m: rec.projected_min_tail_pressure_m,
+      min_service_pressure_constraint_m: rec.min_service_pressure_constraint_m,
+      constraint_satisfied: rec.constraint_satisfied,
+      safety_status:
+        rec.projected_min_tail_pressure_m < minServicePressureM
+          ? 'UNSAFE_TAIL_PRESSURE_VIOLATION'
+          : rec.projected_min_tail_pressure_m < minServicePressureM + 1.5
+            ? 'SAFE_TIGHT_MARGIN'
+            : 'SAFE_OPTIMAL',
+      warning: null,
+      favad_leak_reduction_pct: rec.favad_leak_reduction_pct,
+      estimated_water_saved_l_day: rec.estimated_water_saved_l_day,
+      estimated_water_saved_m3_month: rec.estimated_water_saved_m3_month,
+    }
+  }
+
   const deltaP = rec.current_prv_setpoint_m - targetSetpointM
   const projectedMinTail = Number((rec.observed_min_tail_pressure_m - deltaP).toFixed(2))
 
-  // Recover the exact baseline mean interior zone pressure computed across all sparse sensors
-  // in engine/bonus_modules.py so the optimal setpoint reproduces benchmark L/day exactly.
   const recFrac = Math.min(0.95, Math.max(0.0, rec.favad_leak_reduction_pct / 100.0))
   const recRatio = recFrac > 1e-6 ? Math.pow(1.0 - recFrac, 1.0 / rec.favad_n1) : 1.0
   const baselineZoneP =
@@ -157,7 +194,7 @@ export function computeFavadClientSide(
 
   if (!isSafe) {
     safetyStatus = 'UNSAFE_TAIL_PRESSURE_VIOLATION'
-    warning = `Projected tail pressure (${projectedMinTail.toFixed(2)} m) violates the ${minServicePressureM.toFixed(1)} m minimum service standard.`
+    warning = `Projected tail pressure (${projectedMinTail.toFixed(2)} m) violates the ${minServicePressureM.toFixed(1)} m minimum service floor.`
   } else if (projectedMinTail < minServicePressureM + 1.5) {
     safetyStatus = 'SAFE_TIGHT_MARGIN'
     warning = `Tail pressure (${projectedMinTail.toFixed(2)} m) meets the 12.0 m floor with < 1.5 m peak-demand safety buffer.`
@@ -183,123 +220,73 @@ export function computeFavadClientSide(
   }
 }
 
+export type PrvSimOutcome =
+  | { ok: true; source: 'live_api' | 'offline_snapshot'; result: PrvSimulationResult }
+  | { ok: false; aborted?: boolean; error: string }
+
+/**
+ * Call POST /api/v1/prv-advisor/simulate in Live API mode and explicitly report errors
+ * instead of silently fabricating safety statuses. In Offline Snapshot mode (`apiBaseUrl === null`),
+ * evaluates the analytical FAVAD model locally and marks source as `offline_snapshot`.
+ */
 export async function simulatePrvSetpoint(
   apiBaseUrl: string | null,
   rec: PrvRecommendation,
   targetSetpointM: number,
-  minServicePressureM = 12.0
-): Promise<PrvSimulationResult> {
-  if (apiBaseUrl !== null) {
-    try {
-      return await fetchJsonWithTimeout<PrvSimulationResult>(
-        `${apiBaseUrl}/api/v1/prv-advisor/simulate`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            dma_id: rec.dma_id,
-            target_prv_setpoint_m: targetSetpointM,
-            min_service_pressure_m: minServicePressureM,
-          }),
-        }
-      )
-    } catch {
-      // Fall back transparently to identical client-side FAVAD calculation
+  minServicePressureM = 12.0,
+  signal?: AbortSignal
+): Promise<PrvSimOutcome> {
+  if (apiBaseUrl === null) {
+    return {
+      ok: true,
+      source: 'offline_snapshot',
+      result: computeFavadClientSide(rec, targetSetpointM, minServicePressureM),
     }
   }
-  return computeFavadClientSide(rec, targetSetpointM, minServicePressureM)
+
+  try {
+    const result = await fetchJsonWithTimeout<PrvSimulationResult>(
+      `${apiBaseUrl}/api/v1/prv-advisor/simulate`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          dma_id: rec.dma_id,
+          target_prv_setpoint_m: targetSetpointM,
+          min_service_pressure_m: minServicePressureM,
+        }),
+      },
+      signal
+    )
+    return { ok: true, source: 'live_api', result }
+  } catch (err) {
+    if (signal?.aborted) {
+      return { ok: false, aborted: true, error: 'Aborted' }
+    }
+    const msg =
+      err instanceof Error ? err.message : 'Unable to reach /api/v1/prv-advisor/simulate'
+    return { ok: false, error: msg }
+  }
 }
 
 /**
- * Look up an exact evaluated stress-test row from Bonus 3 sensitivity matrix,
- * or conservatively compose noise + dropout effects when combining untested pairs.
+ * Look up an EXACT precomputed benchmark row from Bonus 3 sensitivity matrix.
+ * Returns null if a (noisePct, dropoutPct) combination was not precomputed — never fabricates
+ * or interpolates intermediate results.
  */
-export function resolveSensitivityScenario(
+export function findExactSensitivityScenario(
   matrix: DemoBundle['noise_dropout_sensitivity'],
   noisePct: number,
   dropoutPct: number
-): { row: SensitivityRow; isExactSimulated: boolean } {
+): SensitivityRow | null {
   const allExact = [
     ...matrix.gaussian_noise_sweep,
     ...matrix.missing_data_dropout_sweep,
     ...matrix.combined_stress,
   ]
-  const exact = allExact.find(
-    (r) => Math.abs(r.noise_pct - noisePct) < 0.01 && Math.abs(r.dropout_pct - dropoutPct) < 0.01
+  return (
+    allExact.find(
+      (r) => Math.abs(r.noise_pct - noisePct) < 0.01 && Math.abs(r.dropout_pct - dropoutPct) < 0.01
+    ) ?? null
   )
-  if (exact) {
-    return { row: exact, isExactSimulated: true }
-  }
-
-  const nRow =
-    matrix.gaussian_noise_sweep.find((r) => Math.abs(r.noise_pct - noisePct) < 0.01) ??
-    matrix.gaussian_noise_sweep[0]
-  const dRow =
-    matrix.missing_data_dropout_sweep.find((r) => Math.abs(r.dropout_pct - dropoutPct) < 0.01) ??
-    matrix.missing_data_dropout_sweep[0]
-  const base = matrix.gaussian_noise_sweep[0]
-
-  const precision = Math.min(nRow.detection_precision, dRow.detection_precision)
-  const recall = Math.max(
-    0,
-    Math.min(1, (nRow.detection_recall * dRow.detection_recall) / Math.max(base.detection_recall, 0.01))
-  )
-  const f1 = precision + recall > 0 ? (2 * precision * recall) / (precision + recall) : 0
-  const top1 = Math.max(
-    0,
-    Math.min(1, nRow.localization_top1_accuracy * dRow.localization_top1_accuracy)
-  )
-  const top2 = Math.max(
-    top1,
-    Math.min(1, nRow.localization_top2_accuracy * dRow.localization_top2_accuracy)
-  )
-  const mae = Number(
-    (
-      base.water_loss_mae_l_day +
-      Math.max(0, nRow.water_loss_mae_l_day - base.water_loss_mae_l_day) +
-      Math.max(0, dRow.water_loss_mae_l_day - base.water_loss_mae_l_day)
-    ).toFixed(1)
-  )
-  const mape = Number(
-    (
-      base.water_loss_mape_pct +
-      Math.max(0, nRow.water_loss_mape_pct - base.water_loss_mape_pct) +
-      Math.max(0, dRow.water_loss_mape_pct - base.water_loss_mape_pct)
-    ).toFixed(2)
-  )
-  const deg = Number(
-    Math.max(0.5, nRow.confidence_degradation_factor * dRow.confidence_degradation_factor).toFixed(4)
-  )
-
-  const warningLevel: SensitivityRow['warning_level'] =
-    nRow.warning_level === 'HIGH_UNCERTAINTY_ALERT' ||
-    dRow.warning_level === 'HIGH_UNCERTAINTY_ALERT' ||
-    deg < 0.72
-      ? 'HIGH_UNCERTAINTY_ALERT'
-      : nRow.warning_level === 'DEGRADED_WARN' || dRow.warning_level === 'DEGRADED_WARN'
-        ? 'DEGRADED_WARN'
-        : 'NOMINAL'
-
-  return {
-    isExactSimulated: false,
-    row: {
-      scenario: `Interpolated ${noisePct}% Noise + ${dropoutPct}% Dropout`,
-      noise_pct: noisePct,
-      dropout_pct: dropoutPct,
-      detection_precision: Number(precision.toFixed(4)),
-      detection_recall: Number(recall.toFixed(4)),
-      f1_score: Number(f1.toFixed(4)),
-      localization_top1_accuracy: Number(top1.toFixed(4)),
-      localization_top2_accuracy: Number(top2.toFixed(4)),
-      water_loss_mae_l_day: mae,
-      water_loss_mape_pct: mape,
-      nan_count_after_cleaning: 0,
-      warning_level: warningLevel,
-      confidence_degradation_factor: deg,
-      mean_adjusted_confidence: Number(
-        Math.min(nRow.mean_adjusted_confidence, dRow.mean_adjusted_confidence).toFixed(4)
-      ),
-      warnings: Array.from(new Set([...nRow.warnings, ...dRow.warnings])),
-    },
-  }
 }

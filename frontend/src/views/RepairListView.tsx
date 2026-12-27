@@ -8,19 +8,11 @@ import {
   useReactTable,
   type SortingState,
 } from '@tanstack/react-table'
-import { motion } from 'framer-motion'
+import { ArrowUpDown, Download, MapPin, Search } from 'lucide-react'
 import {
-  AlertTriangle,
-  ArrowUpDown,
-  Bell,
-  CalendarClock,
-  Download,
-  Droplets,
-  Search,
-} from 'lucide-react'
-import {
-  AnimatedNumber,
-  SegmentedPills,
+  EmptyState,
+  KpiTile,
+  SegmentedControl,
   StatusBadge,
   formatAreaLabel,
 } from '../components/ui/Primitives'
@@ -33,24 +25,18 @@ interface RepairListViewProps {
 
 const columnHelper = createColumnHelper<InspectionQueueItem>()
 
-const PRIORITY_OPTIONS: { value: 'ALL' | 'CRITICAL' | 'HIGH'; label: string }[] = [
+const SEVERITY_OPTIONS: { value: 'ALL' | 'CRITICAL' | 'HIGH'; label: string }[] = [
   { value: 'ALL', label: 'All' },
-  { value: 'CRITICAL', label: 'Urgent' },
+  { value: 'CRITICAL', label: 'Critical' },
   { value: 'HIGH', label: 'High' },
 ]
-
-function rankBadgeClass(rank: number): string {
-  if (rank === 1) return 'bg-rose-500/12 text-rose-700 ring-1 ring-rose-500/25'
-  if (rank <= 4) return 'bg-amber-500/12 text-amber-800 ring-1 ring-amber-500/25'
-  return 'bg-sky-500/12 text-[#0369A1] ring-1 ring-sky-500/25'
-}
 
 export function RepairListView({ bundle }: RepairListViewProps) {
   const navigate = useNavigate()
   const focusZoneDay = usePravahStore((s) => s.focusZoneDay)
 
   const [search, setSearch] = useState('')
-  const [priorityFilter, setPriorityFilter] = useState<'ALL' | 'CRITICAL' | 'HIGH'>('ALL')
+  const [severityFilter, setSeverityFilter] = useState<'ALL' | 'CRITICAL' | 'HIGH'>('ALL')
   const [zoneFilter, setZoneFilter] = useState<string>('ALL')
   const [sorting, setSorting] = useState<SortingState>([{ id: 'rank', desc: false }])
 
@@ -62,7 +48,7 @@ export function RepairListView({ bundle }: RepairListViewProps) {
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase()
     return bundle.ranked_inspection_list.filter((item) => {
-      if (priorityFilter !== 'ALL' && item.priority_tier !== priorityFilter) return false
+      if (severityFilter !== 'ALL' && item.priority_tier !== severityFilter) return false
       if (zoneFilter !== 'ALL' && item.dma_id !== zoneFilter) return false
       if (!q) return true
       return (
@@ -72,71 +58,73 @@ export function RepairListView({ bundle }: RepairListViewProps) {
         item.top1_suspect_pipe.toLowerCase().includes(q)
       )
     })
-  }, [bundle.ranked_inspection_list, priorityFilter, zoneFilter, search])
+  }, [bundle.ranked_inspection_list, severityFilter, zoneFilter, search])
 
   const totalLossLDay = filtered.reduce((s, i) => s + i.est_leak_volume_l_day, 0)
   const totalMonthlyM3 = (totalLossLDay * 30) / 1000
-  const urgentCount = filtered.filter((i) => i.priority_tier === 'CRITICAL').length
+  const criticalCount = filtered.filter((i) => i.priority_tier === 'CRITICAL').length
 
   const columns = useMemo(
     () => [
       columnHelper.accessor('rank', {
         header: 'Rank',
-        cell: (info) => {
-          const r = info.getValue()
-          return (
-            <span
-              className={`inline-flex h-8 w-8 items-center justify-center rounded-full font-mono-num text-xs font-bold ${rankBadgeClass(r)}`}
-            >
-              #{r}
-            </span>
-          )
-        },
+        cell: (info) => (
+          <span className="font-mono-num text-xs font-bold text-[#475569]">
+            #{info.getValue()}
+          </span>
+        ),
       }),
       columnHelper.accessor('dma_id', {
-        header: 'Zone & Day',
+        header: 'Zone & Cycle',
         cell: (info) => {
           const item = info.row.original
           return (
-            <span className="font-semibold text-slate-900">
-              {item.dma_id} · {item.dma_name}{' '}
-              <span className="ml-1 rounded-full bg-slate-100 px-2 py-0.5 font-mono-num text-xs font-semibold text-slate-600">
-                D{item.day_index}
-              </span>
-            </span>
+            <div className="min-w-[140px]">
+              <span className="font-semibold text-[#0B1F3A]">{item.dma_id}</span>{' '}
+              <span className="text-[#475569]">· {item.dma_name}</span>
+              <span className="ml-1.5 font-mono-num text-xs text-[#64748B]">D{item.day_index}</span>
+            </div>
           )
         },
       }),
       columnHelper.accessor('priority_tier', {
-        header: 'Priority',
+        header: 'Severity',
         cell: (info) => {
-          const urgent = info.getValue() === 'CRITICAL'
+          const critical = info.getValue() === 'CRITICAL'
           return (
-            <StatusBadge tone={urgent ? 'alert' : 'caution'} dot>
-              {urgent ? 'Urgent' : 'High'}
+            <StatusBadge tone={critical ? 'crit' : 'warn'} dot>
+              {critical ? 'Critical' : 'High'}
             </StatusBadge>
           )
         },
       }),
       columnHelper.accessor('top1_suspect_area', {
-        header: 'Check First',
-        cell: (info) => (
-          <span className="font-semibold text-slate-900">{formatAreaLabel(info.getValue())}</span>
-        ),
+        header: 'Primary Suspect',
+        cell: (info) => {
+          const item = info.row.original
+          return (
+            <div className="min-w-[150px]">
+              <div className="font-semibold text-[#0B1F3A]">{formatAreaLabel(info.getValue())}</div>
+              <div className="font-mono-num text-xs text-[#64748B]">
+                Pipe {item.top1_suspect_pipe} · Next: {formatAreaLabel(item.top2_suspect_area).replace(' Sector', '')}
+              </div>
+            </div>
+          )
+        },
       }),
       columnHelper.accessor('leak_confidence', {
         header: 'Confidence',
         cell: (info) => {
           const pct = info.getValue() * 100
           return (
-            <div className="flex items-center gap-2.5">
-              <div className="h-2 w-20 overflow-hidden rounded-full bg-slate-100">
+            <div className="flex items-center gap-2">
+              <div className="h-1.5 w-16 overflow-hidden rounded-full bg-[#E2E8F0]">
                 <div
-                  className="h-full rounded-full bg-gradient-to-r from-[#0369A1] to-[#0EA5E9]"
+                  className="h-full rounded-full bg-[#0369A1]"
                   style={{ width: `${Math.max(10, Math.min(100, pct))}%` }}
                 />
               </div>
-              <span className="font-mono-num text-xs font-semibold text-slate-600">
+              <span className="font-mono-num text-xs font-semibold text-[#334155]">
                 {pct.toFixed(1)}%
               </span>
             </div>
@@ -144,12 +132,12 @@ export function RepairListView({ bundle }: RepairListViewProps) {
         },
       }),
       columnHelper.accessor('est_leak_volume_l_day', {
-        header: 'Est. Loss / Day',
+        header: 'Est. Loss',
         cell: (info) => (
-          <span className="font-mono-num font-bold text-[#0C2340]">
+          <div className="whitespace-nowrap font-mono-num font-bold text-[#0B1F3A]">
             {Math.round(info.getValue()).toLocaleString()}{' '}
-            <span className="text-xs font-normal text-slate-500">L/d</span>
-          </span>
+            <span className="text-xs font-normal text-[#64748B]">L/d</span>
+          </div>
         ),
       }),
       columnHelper.display({
@@ -165,9 +153,10 @@ export function RepairListView({ bundle }: RepairListViewProps) {
                   focusZoneDay(item.dma_id as ConcreteZone, item.day_index)
                   navigate('/map')
                 }}
-                className="inline-flex items-center rounded-full bg-sky-500/10 px-3 py-1.5 text-xs font-semibold text-[#0369A1] transition hover:bg-[#0C2340] hover:text-white"
+                className="inline-flex items-center gap-1 whitespace-nowrap rounded-md border border-[#CBD5E1] bg-white px-2.5 py-1 text-xs font-semibold text-[#0369A1] transition-colors hover:border-[#0369A1] hover:bg-[#F0F9FF]"
               >
-                Show on Map →
+                <MapPin className="h-3 w-3" />
+                Map
               </button>
             </div>
           )
@@ -192,8 +181,9 @@ export function RepairListView({ bundle }: RepairListViewProps) {
       'dma_id',
       'zone_name',
       'day_index',
-      'priority',
-      'check_first_area',
+      'severity',
+      'top1_suspect_area',
+      'top1_suspect_pipe',
       'est_leak_volume_l_day',
       'confidence_pct',
     ]
@@ -205,8 +195,9 @@ export function RepairListView({ bundle }: RepairListViewProps) {
           i.dma_id,
           `"${i.dma_name}"`,
           i.day_index,
-          i.priority_tier === 'CRITICAL' ? 'Urgent' : 'High',
+          i.priority_tier,
           `"${formatAreaLabel(i.top1_suspect_area)}"`,
+          i.top1_suspect_pipe,
           i.est_leak_volume_l_day,
           (i.leak_confidence * 100).toFixed(1),
         ].join(',')
@@ -216,101 +207,76 @@ export function RepairListView({ bundle }: RepairListViewProps) {
     const url = URL.createObjectURL(blob)
     const link = document.createElement('a')
     link.href = url
-    link.download = 'pravah-repairs.csv'
+    link.download = 'pravah-inspection-queue.csv'
     link.click()
     URL.revokeObjectURL(url)
   }
 
+  const resetFilters = () => {
+    setSearch('')
+    setSeverityFilter('ALL')
+    setZoneFilter('ALL')
+  }
+
   return (
-    <div className="space-y-6">
-      {/* 4 Crisp KPI Summary Tiles with Tinted Icon Chips */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {[
-          {
-            label: 'Active Alerts',
-            value: filtered.length,
-            suffix: '',
-            icon: Bell,
-            chipCls: 'bg-sky-500/10 text-[#0369A1]',
-            valCls: 'text-[#0C2340]',
-          },
-          {
-            label: 'Urgent Priority',
-            value: urgentCount,
-            suffix: '',
-            icon: AlertTriangle,
-            chipCls: 'bg-rose-500/10 text-rose-600',
-            valCls: 'text-rose-700',
-          },
-          {
-            label: 'Daily Water Loss',
-            value: totalLossLDay,
-            suffix: ' L/d',
-            icon: Droplets,
-            chipCls: 'bg-amber-500/10 text-amber-700',
-            valCls: 'text-[#0C2340]',
-          },
-          {
-            label: '30-Day Exposure',
-            value: totalMonthlyM3,
-            suffix: ' m³/mo',
-            icon: CalendarClock,
-            chipCls: 'bg-emerald-500/10 text-emerald-700',
-            valCls: 'text-[#0C2340]',
-          },
-        ].map((tile, i) => {
-          const Icon = tile.icon
-          return (
-            <motion.div
-              key={tile.label}
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: i * 0.04, duration: 0.28 }}
-              className="bento-card bento-card-interactive flex items-center gap-4 p-5"
-            >
-              <span
-                className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${tile.chipCls}`}
-              >
-                <Icon className="h-5 w-5" />
-              </span>
-              <div>
-                <div className="text-xs font-medium text-slate-500">{tile.label}</div>
-                <div className={`mt-0.5 text-2xl font-bold ${tile.valCls}`}>
-                  <AnimatedNumber value={tile.value} locale suffix={tile.suffix} />
-                </div>
-              </div>
-            </motion.div>
-          )
-        })}
+    <div className="space-y-5">
+      {/* Compact KPI Summary */}
+      <div className="grid grid-cols-2 gap-3.5 xl:grid-cols-4">
+        <KpiTile
+          label="Filtered Alerts"
+          value={String(filtered.length)}
+          unit={`/ ${bundle.ranked_inspection_list.length}`}
+          context="Unseen test days 17–21"
+        />
+        <KpiTile
+          label="Critical Severity"
+          value={String(criticalCount)}
+          context="Immediate acoustic dispatch"
+          tone="crit"
+        />
+        <KpiTile
+          label="Combined Daily Loss"
+          value={Math.round(totalLossLDay).toLocaleString()}
+          unit="L/d"
+          context="Integrated over active cycles"
+        />
+        <KpiTile
+          label="30-Day Exposure"
+          value={Math.round(totalMonthlyM3).toLocaleString()}
+          unit="m³/mo"
+          context="If leaks remain unrepaired"
+          tone="warn"
+        />
       </div>
 
-      {/* Field Dispatch Table Card */}
-      <div className="bento-card overflow-hidden">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-6 py-4">
-          <div className="flex flex-wrap items-center gap-3">
-            <div className="relative w-60">
-              <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+      {/* Searchable, Sortable Inspection Queue Table */}
+      <div className="panel min-w-0 overflow-hidden">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3 sm:px-5">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <div className="relative w-full sm:w-56">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#64748B]" />
               <input
-                type="text"
+                type="search"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search zone or sector…"
-                className="w-full rounded-full border border-slate-200 bg-slate-50/70 py-1.5 pl-10 pr-4 text-[13px] text-slate-900 placeholder:text-slate-400 focus:border-[#0369A1] focus:bg-white focus:outline-none"
+                placeholder="Search zone, sector, pipe…"
+                aria-label="Search inspection queue"
+                className="w-full rounded-lg border border-[#CBD5E1] bg-white py-1.5 pl-8.5 pr-3 text-xs text-[#0B1F3A] placeholder:text-[#94A3B8] focus:border-[#0369A1]"
               />
             </div>
 
-            <SegmentedPills
-              options={PRIORITY_OPTIONS}
-              value={priorityFilter}
-              onChange={setPriorityFilter}
-              layoutId="repairs-priority-pill"
+            <SegmentedControl
+              options={SEVERITY_OPTIONS}
+              value={severityFilter}
+              onChange={setSeverityFilter}
+              ariaLabel="Filter by severity"
             />
 
             <select
               value={zoneFilter}
               onChange={(e) => setZoneFilter(e.target.value)}
-              aria-label="Filter by zone"
-              className="rounded-full border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-sky-400 focus:border-[#0369A1] focus:outline-none"
+              aria-label="Filter by DMA zone"
+              className="rounded-lg border border-[#CBD5E1] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#0B1F3A]"
             >
               <option value="ALL">All Zones</option>
               {zoneIds.map((id) => (
@@ -324,59 +290,67 @@ export function RepairListView({ bundle }: RepairListViewProps) {
           <button
             type="button"
             onClick={handleExportCsv}
-            className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-700 shadow-2xs transition hover:border-sky-400 hover:text-[#0369A1]"
+            disabled={filtered.length === 0}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[#CBD5E1] bg-white px-3 py-1.5 text-xs font-semibold text-[#334155] transition-colors hover:border-[#0369A1] hover:text-[#0369A1] disabled:cursor-not-allowed disabled:opacity-40"
           >
             <Download className="h-3.5 w-3.5" />
             Export CSV
           </button>
         </div>
 
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm">
-            <thead className="border-b border-slate-100 bg-slate-50/80 text-xs font-semibold text-slate-500">
-              {table.getHeaderGroups().map((hg) => (
-                <tr key={hg.id}>
-                  {hg.headers.map((header) => {
-                    const sortable = header.column.getCanSort()
-                    return (
-                      <th
-                        key={header.id}
-                        onClick={sortable ? header.column.getToggleSortingHandler() : undefined}
-                        className={`px-6 py-3.5 ${
-                          sortable ? 'cursor-pointer select-none hover:text-[#0C2340]' : ''
-                        }`}
-                      >
-                        <div className="inline-flex items-center gap-1">
-                          {flexRender(header.column.columnDef.header, header.getContext())}
-                          {sortable && <ArrowUpDown className="h-3 w-3 opacity-50" />}
-                        </div>
-                      </th>
-                    )
-                  })}
-                </tr>
-              ))}
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {table.getRowModel().rows.length === 0 ? (
-                <tr>
-                  <td colSpan={columns.length} className="px-6 py-10 text-center text-slate-400">
-                    No repairs match this filter.
-                  </td>
-                </tr>
-              ) : (
-                table.getRowModel().rows.map((row) => (
-                  <tr key={row.id} className="transition hover:bg-slate-50/80">
+        {table.getRowModel().rows.length === 0 ? (
+          <EmptyState
+            title="No matching inspection incidents"
+            description="Adjust your zone, severity, or search filters to view queued leak incidents."
+            actionLabel="Clear filters"
+            onAction={resetFilters}
+          />
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-[13px]">
+              <thead className="border-b border-[#E2E8F0] bg-[#F8FAFC] text-xs font-semibold text-[#64748B]">
+                {table.getHeaderGroups().map((hg) => (
+                  <tr key={hg.id}>
+                    {hg.headers.map((header) => {
+                      const sortable = header.column.getCanSort()
+                      return (
+                        <th
+                          key={header.id}
+                          scope="col"
+                          className="whitespace-nowrap px-4 py-3 sm:px-5"
+                        >
+                          {sortable ? (
+                            <button
+                              type="button"
+                              onClick={header.column.getToggleSortingHandler()}
+                              className="inline-flex items-center gap-1 font-semibold text-[#64748B] hover:text-[#0B1F3A]"
+                            >
+                              {flexRender(header.column.columnDef.header, header.getContext())}
+                              <ArrowUpDown className="h-3 w-3 opacity-60" />
+                            </button>
+                          ) : (
+                            flexRender(header.column.columnDef.header, header.getContext())
+                          )}
+                        </th>
+                      )
+                    })}
+                  </tr>
+                ))}
+              </thead>
+              <tbody className="divide-y divide-[#F1F5F9]">
+                {table.getRowModel().rows.map((row) => (
+                  <tr key={row.id} className="transition-colors hover:bg-[#F8FAFC]">
                     {row.getVisibleCells().map((cell) => (
-                      <td key={cell.id} className="px-6 py-3.5">
+                      <td key={cell.id} className="px-4 py-3 sm:px-5">
                         {flexRender(cell.column.columnDef.cell, cell.getContext())}
                       </td>
                     ))}
                   </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
     </div>
   )

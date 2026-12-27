@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import * as Dialog from '@radix-ui/react-dialog'
-import { AnimatePresence, motion } from 'framer-motion'
 import {
   Activity,
+  AlertCircle,
   BarChart3,
+  Compass,
   ExternalLink,
   Gauge,
   LayoutDashboard,
@@ -13,9 +14,12 @@ import {
   Menu,
   PanelLeftClose,
   PanelLeftOpen,
+  RefreshCw,
+  WifiOff,
   X,
 } from 'lucide-react'
-import { BrandLogo, SegmentedPills, StatusBadge } from './components/ui/Primitives'
+import { GuidedDemoBar } from './components/GuidedDemoBar'
+import { BrandLogo, StatusBadge } from './components/ui/Primitives'
 import { bootstrapPravahData } from './lib/api'
 import { cn } from './lib/cn'
 import { usePravahStore, type ZoneScope } from './store/usePravahStore'
@@ -31,64 +35,21 @@ interface NavConfig {
   path: string
   label: string
   title: string
-  subtitle: string
   icon: typeof LayoutDashboard
 }
 
 const NAV_ITEMS: NavConfig[] = [
-  {
-    path: '/',
-    label: 'Overview',
-    title: 'Overview',
-    subtitle: 'Executive summary across unseen intermittent test cycles.',
-    icon: LayoutDashboard,
-  },
-  {
-    path: '/map',
-    label: 'Water Map',
-    title: 'Water Map',
-    subtitle: 'Interactive schematic replay and Top-2 branch localization.',
-    icon: MapIcon,
-  },
-  {
-    path: '/repairs',
-    label: 'Repairs',
-    title: 'Repairs',
-    subtitle: 'Ranked dispatch queue prioritized by daily water loss.',
-    icon: ListChecks,
-  },
-  {
-    path: '/pressure',
-    label: 'Pressure',
-    title: 'Pressure',
-    subtitle: 'FAVAD inlet valve tuning keeping tail taps ≥ 12.0 m.',
-    icon: Gauge,
-  },
-  {
-    path: '/accuracy',
-    label: 'Accuracy',
-    title: 'Accuracy',
-    subtitle: 'Chronological Days 17–21 benchmark vs. single-day MNF.',
-    icon: BarChart3,
-  },
-  {
-    path: '/tests',
-    label: 'Sensor Tests',
-    title: 'Sensor Tests',
-    subtitle: 'Resilience under sensor noise and up to 30% dropouts.',
-    icon: Activity,
-  },
-]
-
-const ZONE_OPTIONS: { value: ZoneScope; label: string }[] = [
-  { value: 'ALL', label: 'All' },
-  { value: 'DMA-1', label: 'DMA-1' },
-  { value: 'DMA-2', label: 'DMA-2' },
-  { value: 'DMA-3', label: 'DMA-3' },
+  { path: '/', label: 'Overview', title: 'Overview', icon: LayoutDashboard },
+  { path: '/map', label: 'Water Map', title: 'Water Map', icon: MapIcon },
+  { path: '/repairs', label: 'Repairs', title: 'Repairs', icon: ListChecks },
+  { path: '/pressure', label: 'Pressure', title: 'Pressure', icon: Gauge },
+  { path: '/accuracy', label: 'Accuracy', title: 'Accuracy', icon: BarChart3 },
+  { path: '/tests', label: 'Sensor Tests', title: 'Sensor Tests', icon: Activity },
 ]
 
 export default function App() {
   const [data, setData] = useState<AppBootstrapData | null>(null)
+  const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const location = useLocation()
 
@@ -98,47 +59,83 @@ export default function App() {
     selectedDay,
     sidebarCollapsed,
     mobileDrawerOpen,
+    demoOpen,
     setZoneScope,
     setSelectedDay,
     toggleSidebarCollapsed,
     setMobileDrawerOpen,
+    startDemo,
   } = usePravahStore()
 
-  useEffect(() => {
+  const loadData = useCallback(() => {
     let alive = true
+    setLoading(true)
+    setError(null)
     bootstrapPravahData()
       .then((res) => {
-        if (alive) setData(res)
+        if (alive) {
+          setData(res)
+          setLoading(false)
+        }
       })
       .catch((err: unknown) => {
-        if (alive) setError(err instanceof Error ? err.message : 'Unable to load PRAVAH data.')
+        if (alive) {
+          setError(err instanceof Error ? err.message : 'Unable to load PRAVAH data.')
+          setLoading(false)
+        }
       })
     return () => {
       alive = false
     }
   }, [])
 
+  useEffect(() => loadData(), [loadData])
+
   useEffect(() => {
     setMobileDrawerOpen(false)
   }, [location.pathname, setMobileDrawerOpen])
 
-  if (error) {
+  if (error && !data) {
     return (
-      <div className="aquatic-canvas flex min-h-screen items-center justify-center p-6">
-        <div className="bento-card max-w-sm p-6 text-center">
-          <h1 className="text-base font-bold text-slate-900">Unable to load PRAVAH</h1>
-          <p className="mt-1.5 text-sm text-slate-600">{error}</p>
+      <div className="flex min-h-screen items-center justify-center bg-[#F4F6F9] p-6">
+        <div className="panel max-w-md p-6 text-center" role="alert">
+          <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-lg border border-[#FECACA] bg-[#FEF2F2] text-[#B91C1C]">
+            <AlertCircle className="h-5 w-5" />
+          </div>
+          <h1 className="mt-3 text-base font-bold text-[#0B1F3A]">Telemetry Failed to Load</h1>
+          <p className="mt-1.5 text-sm text-[#475569]">{error}</p>
+          <button
+            type="button"
+            onClick={loadData}
+            className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-[#0369A1] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#075985]"
+          >
+            <RefreshCw className="h-3.5 w-3.5" />
+            Retry
+          </button>
         </div>
       </div>
     )
   }
 
-  if (!data) {
+  if (loading || !data) {
     return (
-      <div className="aquatic-canvas flex min-h-screen items-center justify-center">
-        <div className="flex items-center gap-3 text-sm font-semibold text-[#0C2340]">
-          <BrandLogo className="h-8 w-8 animate-pulse" variant="light" />
-          Initializing hydraulic telemetry…
+      <div className="flex min-h-screen bg-[#F4F6F9]" aria-busy="true" aria-label="Loading PRAVAH">
+        <div className="hidden w-[224px] shrink-0 border-r border-[#E2E8F0] bg-white p-4 lg:block">
+          <div className="h-8 w-32 animate-pulse rounded-md bg-[#EEF2F6]" />
+          <div className="mt-6 space-y-2">
+            {[1, 2, 3, 4, 5, 6].map((i) => (
+              <div key={i} className="h-9 rounded-lg bg-[#F1F5F9]" />
+            ))}
+          </div>
+        </div>
+        <div className="flex-1 p-6">
+          <div className="h-10 w-64 animate-pulse rounded-lg bg-[#E2E8F0]" />
+          <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {[1, 2, 3, 4].map((i) => (
+              <div key={i} className="h-24 animate-pulse rounded-xl bg-white border border-[#E2E8F0]" />
+            ))}
+          </div>
+          <div className="mt-6 h-[420px] animate-pulse rounded-xl bg-white border border-[#E2E8F0]" />
         </div>
       </div>
     )
@@ -147,7 +144,6 @@ export default function App() {
   const { bundle, mode, apiBaseUrl } = data
   const activeNav = NAV_ITEMS.find((n) => n.path === location.pathname) ?? NAV_ITEMS[0]
   const repairCount = bundle.ranked_inspection_list.length
-  const isMapView = location.pathname === '/map'
 
   const availableDays = Array.from(
     new Set(bundle.test_cycle_waveforms.map((w) => w.day_index))
@@ -156,22 +152,22 @@ export default function App() {
   const docsHref = apiBaseUrl ? `${apiBaseUrl}/docs` : '/docs'
 
   const renderSidebarBody = (collapsed: boolean, isMobile = false) => (
-    <div className="sidebar-navy-surface flex h-full flex-col text-white">
-      {/* Brand Header */}
+    <div className="flex h-full flex-col bg-white text-[#0B1F3A]">
+      {/* Brand Row */}
       <div
         className={cn(
-          'flex h-[58px] items-center border-b border-white/[0.08]',
+          'flex h-14 items-center border-b border-[#E2E8F0]',
           collapsed ? 'justify-center px-2' : 'justify-between px-4'
         )}
       >
         <div className="flex items-center gap-2.5 overflow-hidden">
-          <BrandLogo className="h-8 w-8 shrink-0" variant="navy" />
+          <BrandLogo className="h-8 w-8 shrink-0" />
           {!collapsed && (
             <div className="min-w-0">
-              <div className="truncate text-[15px] font-extrabold tracking-tight text-white">
+              <div className="truncate text-sm font-bold tracking-tight text-[#0B1F3A]">
                 PRAVAH
               </div>
-              <div className="truncate text-[11px] font-medium text-sky-200/70">
+              <div className="truncate text-[11px] font-medium text-[#64748B]">
                 Water Intelligence
               </div>
             </div>
@@ -182,8 +178,8 @@ export default function App() {
           <button
             type="button"
             onClick={() => setMobileDrawerOpen(false)}
-            className="rounded-lg p-1.5 text-white/70 hover:bg-white/10 hover:text-white"
-            aria-label="Close navigation"
+            className="rounded-md p-1.5 text-[#64748B] hover:bg-[#F1F5F9] hover:text-[#0B1F3A]"
+            aria-label="Close navigation menu"
           >
             <X className="h-4 w-4" />
           </button>
@@ -192,7 +188,7 @@ export default function App() {
             <button
               type="button"
               onClick={toggleSidebarCollapsed}
-              className="rounded-lg p-1.5 text-white/55 transition hover:bg-white/10 hover:text-white"
+              className="rounded-md p-1.5 text-[#64748B] transition-colors hover:bg-[#F1F5F9] hover:text-[#0B1F3A]"
               title="Collapse sidebar"
               aria-label="Collapse sidebar"
             >
@@ -202,8 +198,8 @@ export default function App() {
         )}
       </div>
 
-      {/* Navigation Rail with Framer Motion layoutId sliding pill */}
-      <nav className="flex-1 space-y-1 px-2.5 py-4" aria-label="Primary navigation">
+      {/* Primary Route Navigation */}
+      <nav className="flex-1 space-y-1 px-2.5 py-3" aria-label="Primary navigation">
         {NAV_ITEMS.map((item) => {
           const Icon = item.icon
           const showCount = item.path === '/repairs' && repairCount > 0
@@ -215,31 +211,27 @@ export default function App() {
               title={collapsed ? item.label : undefined}
               className={({ isActive }) =>
                 cn(
-                  'group relative flex items-center rounded-xl py-2.5 text-[13.5px] transition-colors',
+                  'relative flex items-center rounded-lg py-2 text-[13.5px] transition-colors',
                   collapsed ? 'justify-center px-2' : 'justify-between px-3',
                   isActive
-                    ? 'font-semibold text-white'
-                    : 'font-medium text-slate-300/80 hover:bg-white/[0.06] hover:text-white'
+                    ? 'bg-[#F0F9FF] font-semibold text-[#0369A1]'
+                    : 'font-medium text-[#475569] hover:bg-[#F8FAFC] hover:text-[#0B1F3A]'
                 )
               }
             >
               {({ isActive }) => (
                 <>
                   {isActive && (
-                    <motion.span
-                      layoutId={isMobile ? 'mobile-nav-pill' : 'desktop-nav-pill'}
-                      transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                      className="absolute inset-0 rounded-xl bg-white/[0.12] ring-1 ring-white/[0.12]"
+                    <span
+                      aria-hidden="true"
+                      className="absolute bottom-1.5 left-0 top-1.5 w-[3px] rounded-r bg-[#0369A1]"
                     />
                   )}
-                  {isActive && (
-                    <span className="absolute bottom-2 left-0 top-2 z-10 w-[3px] rounded-r-full bg-[#38BDF8]" />
-                  )}
-                  <span className="relative z-10 flex items-center gap-3">
+                  <span className="flex items-center gap-2.5">
                     <Icon
                       className={cn(
-                        'h-4 w-4 shrink-0 transition-colors',
-                        isActive ? 'text-[#38BDF8]' : 'text-slate-400 group-hover:text-white'
+                        'h-4 w-4 shrink-0',
+                        isActive ? 'text-[#0369A1]' : 'text-[#64748B]'
                       )}
                     />
                     {!collapsed && <span>{item.label}</span>}
@@ -247,8 +239,10 @@ export default function App() {
                   {!collapsed && showCount && (
                     <span
                       className={cn(
-                        'relative z-10 rounded-full px-2 py-0.5 font-mono-num text-[11px] font-semibold',
-                        isActive ? 'bg-sky-400/25 text-sky-100' : 'bg-white/10 text-slate-300'
+                        'rounded-md px-1.5 py-0.5 font-mono-num text-[11px] font-semibold',
+                        isActive
+                          ? 'bg-[#0369A1]/12 text-[#0369A1]'
+                          : 'bg-[#F1F5F9] text-[#475569]'
                       )}
                     >
                       {repairCount}
@@ -261,13 +255,13 @@ export default function App() {
         })}
       </nav>
 
-      {/* Expand button when collapsed */}
+      {/* Expand Toggle when Collapsed */}
       {collapsed && !isMobile && (
         <div className="flex justify-center pb-2">
           <button
             type="button"
             onClick={toggleSidebarCollapsed}
-            className="rounded-lg p-2 text-white/60 transition hover:bg-white/10 hover:text-white"
+            className="rounded-md p-2 text-[#64748B] transition-colors hover:bg-[#F1F5F9] hover:text-[#0B1F3A]"
             title="Expand sidebar"
             aria-label="Expand sidebar"
           >
@@ -276,50 +270,53 @@ export default function App() {
         </div>
       )}
 
-      {/* Compact Footer Status + /docs */}
-      <div className="border-t border-white/[0.08] px-3 py-3.5">
+      {/* Footer Status & API Docs */}
+      <div className="border-t border-[#E2E8F0] px-3 py-3">
         {collapsed ? (
           <div className="flex flex-col items-center gap-2">
             <span
               className={cn(
                 'h-2 w-2 rounded-full',
-                mode === 'live' ? 'bg-emerald-400' : 'bg-amber-400'
+                mode === 'live' ? 'bg-[#059669]' : 'bg-[#D97706]'
               )}
-              title={mode === 'live' ? 'Live API Connected' : 'Verified Snapshot'}
+              title={mode === 'live' ? 'Live FastAPI Connected' : 'Offline Snapshot Mode'}
             />
             <a
               href={docsHref}
               target="_blank"
               rel="noreferrer"
-              className="rounded-md p-1 text-white/60 hover:bg-white/10 hover:text-white"
-              title="OpenAPI Docs (/docs)"
+              className="rounded-md p-1 text-[#64748B] hover:bg-[#F1F5F9] hover:text-[#0369A1]"
+              title="OpenAPI Swagger Docs"
+              aria-label="OpenAPI Swagger Docs"
             >
               <ExternalLink className="h-3.5 w-3.5" />
             </a>
           </div>
         ) : (
-          <div className="flex items-center justify-between px-1 text-xs text-slate-300">
-            <span className="flex items-center gap-2">
-              <span
-                className={cn(
-                  'h-2 w-2 rounded-full',
-                  mode === 'live'
-                    ? 'bg-emerald-400 shadow-[0_0_8px_#34D399]'
-                    : 'bg-amber-400'
-                )}
-              />
-              {mode === 'live' ? 'Live API' : 'Snapshot'}
-            </span>
-            <a
-              href={docsHref}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-slate-400 transition hover:bg-white/10 hover:text-white"
-              title="Swagger OpenAPI Docs"
-            >
-              /docs
-              <ExternalLink className="h-3 w-3" />
-            </a>
+          <div className="space-y-2">
+            <div className="flex items-center justify-between text-xs text-[#475569]">
+              <span className="flex items-center gap-1.5 font-medium">
+                <span
+                  className={cn(
+                    'h-2 w-2 rounded-full',
+                    mode === 'live' ? 'bg-[#059669]' : 'bg-[#D97706]'
+                  )}
+                />
+                {mode === 'live' ? 'Live API' : 'Offline Snapshot'}
+              </span>
+              <a
+                href={docsHref}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1 font-mono-num text-[#64748B] hover:text-[#0369A1]"
+              >
+                /docs
+                <ExternalLink className="h-3 w-3" />
+              </a>
+            </div>
+            <div className="text-[11px] text-[#64748B]">
+              Synthetic WNTR · Seed {bundle.dataset_summary.seed ?? 42}
+            </div>
           </div>
         )}
       </div>
@@ -327,143 +324,212 @@ export default function App() {
   )
 
   return (
-    <div className="aquatic-canvas flex min-h-screen w-full text-slate-900">
-      {/* Collapsible Deep Municipal Navy Sidebar (236px ↔ 72px) */}
-      <motion.aside
-        animate={{ width: sidebarCollapsed ? 72 : 236 }}
-        transition={{ type: 'spring', stiffness: 340, damping: 32 }}
-        className="sticky top-0 hidden h-screen shrink-0 overflow-hidden shadow-[6px_0_24px_rgba(12,35,64,0.12)] lg:block"
-      >
-        {renderSidebarBody(sidebarCollapsed)}
-      </motion.aside>
+    <div className="flex min-h-screen w-full max-w-full overflow-x-clip bg-[#F4F6F9] text-[#0B1F3A]">
+        {/* Skip to Main Content for Keyboard Navigation */}
+        <a
+          href="#main-content"
+          className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[100] focus:rounded-md focus:bg-[#0B1F3A] focus:px-3 focus:py-2 focus:text-xs focus:font-semibold focus:text-white"
+        >
+          Skip to main content
+        </a>
 
-      {/* Accessible Radix Mobile Slide-Out Drawer */}
-      <Dialog.Root open={mobileDrawerOpen} onOpenChange={setMobileDrawerOpen}>
-        <AnimatePresence>
+        {/* Collapsible Desktop Sidebar */}
+        <aside
+          className={cn(
+            'sticky top-0 hidden h-screen shrink-0 border-r border-[#E2E8F0] bg-white transition-[width] duration-200 lg:block',
+            sidebarCollapsed ? 'w-[64px]' : 'w-[224px]'
+          )}
+        >
+          {renderSidebarBody(sidebarCollapsed)}
+        </aside>
+
+        {/* Accessible Mobile Navigation Drawer */}
+        <Dialog.Root open={mobileDrawerOpen} onOpenChange={setMobileDrawerOpen}>
           {mobileDrawerOpen && (
-            <Dialog.Portal forceMount>
-              <Dialog.Overlay asChild forceMount>
-                <motion.div
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  exit={{ opacity: 0 }}
-                  className="fixed inset-0 z-50 bg-[#0C2340]/45 backdrop-blur-[2px] lg:hidden"
-                />
-              </Dialog.Overlay>
-              <Dialog.Content asChild forceMount>
-                <motion.aside
-                  initial={{ x: -260 }}
-                  animate={{ x: 0 }}
-                  exit={{ x: -260 }}
-                  transition={{ type: 'spring', stiffness: 360, damping: 34 }}
-                  className="fixed bottom-0 left-0 top-0 z-50 w-[250px] shadow-2xl focus:outline-none lg:hidden"
-                >
-                  <Dialog.Title className="sr-only">PRAVAH Navigation</Dialog.Title>
-                  <Dialog.Description className="sr-only">
-                    Switch between PRAVAH leak intelligence views.
-                  </Dialog.Description>
-                  {renderSidebarBody(false, true)}
-                </motion.aside>
+            <Dialog.Portal>
+              <Dialog.Overlay className="fixed inset-0 z-50 bg-[#0B1F3A]/30 lg:hidden" />
+              <Dialog.Content className="fixed bottom-0 left-0 top-0 z-50 w-[248px] border-r border-[#E2E8F0] bg-white shadow-xl focus:outline-none lg:hidden">
+                <Dialog.Title className="sr-only">PRAVAH Navigation</Dialog.Title>
+                <Dialog.Description className="sr-only">
+                  Navigate across PRAVAH network monitoring views.
+                </Dialog.Description>
+                {renderSidebarBody(false, true)}
               </Dialog.Content>
             </Dialog.Portal>
           )}
-        </AnimatePresence>
-      </Dialog.Root>
+        </Dialog.Root>
 
-      {/* Fluid Main Content Column */}
-      <div className="flex min-w-0 flex-1 flex-col">
-        {/* Crisp Frosted 58px Top Header */}
-        <header className="sticky top-0 z-30 flex h-[58px] items-center justify-between gap-4 border-b border-slate-900/[0.06] bg-[#F3F6FA]/85 px-6 backdrop-blur-xl lg:px-8">
-          <div className="flex min-w-0 items-baseline gap-3">
-            <button
-              type="button"
-              onClick={() => setMobileDrawerOpen(true)}
-              className="rounded-lg p-1.5 text-slate-600 hover:bg-slate-200/70 lg:hidden"
-              aria-label="Open navigation"
-            >
-              <Menu className="h-4 w-4" />
-            </button>
-            <h1 className="truncate text-[17px] font-bold tracking-tight text-[#0C2340]">
-              {activeNav.title}
-            </h1>
-            <span className="hidden truncate text-[13px] text-slate-500 xl:inline">
-              {activeNav.subtitle}
-            </span>
-          </div>
+        {/* Main Workspace Column */}
+        <div className="flex min-w-0 flex-1 flex-col">
+          {/* Compact Operational Top Bar: Page + Selected DMA + Day/Scenario + Simulation Status + Guided Tour */}
+          <header className="sticky top-0 z-30 border-b border-[#E2E8F0] bg-white">
+            <div className="flex h-14 items-center justify-between gap-2 px-4 sm:px-6 lg:px-8">
+              <div className="flex min-w-0 items-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setMobileDrawerOpen(true)}
+                  className="rounded-md p-1.5 text-[#475569] hover:bg-[#F1F5F9] lg:hidden"
+                  aria-label="Open navigation menu"
+                >
+                  <Menu className="h-4 w-4" />
+                </button>
+                <h1 className="truncate text-base font-bold tracking-tight text-[#0B1F3A]">
+                  {activeNav.title}
+                </h1>
+              </div>
 
-          <div className="flex items-center gap-3">
-            {isMapView && (
-              <>
-                <SegmentedPills
-                  options={ZONE_OPTIONS}
+              {/* Operational Context Controls */}
+              <div className="flex shrink-0 items-center gap-2">
+                {/* Selected DMA (Desktop/Tablet inline; mobile shown in compact bar below) */}
+                <label className="hidden items-center gap-1.5 text-xs text-[#64748B] sm:inline-flex">
+                  <span className="font-medium">DMA</span>
+                  <select
+                    value={zoneScope}
+                    onChange={(e) => setZoneScope(e.target.value as ZoneScope)}
+                    aria-label="Selected DMA zone"
+                    className="rounded-md border border-[#CBD5E1] bg-[#F8FAFC] px-2 py-1 text-xs font-semibold text-[#0B1F3A] hover:border-[#0369A1]"
+                  >
+                    <option value="ALL">All Zones ({activeZone})</option>
+                    <option value="DMA-1">DMA-1 · North Old Town</option>
+                    <option value="DMA-2">DMA-2 · Central Market</option>
+                    <option value="DMA-3">DMA-3 · South Residential</option>
+                  </select>
+                </label>
+
+                {/* Scenario / Day */}
+                <label className="hidden items-center gap-1.5 text-xs text-[#64748B] md:inline-flex">
+                  <span className="font-medium">Cycle</span>
+                  <select
+                    value={selectedDay}
+                    onChange={(e) => setSelectedDay(Number(e.target.value))}
+                    aria-label="Selected scenario day"
+                    className="rounded-md border border-[#CBD5E1] bg-[#F8FAFC] px-2 py-1 font-mono-num text-xs font-semibold text-[#0B1F3A] hover:border-[#0369A1]"
+                  >
+                    {availableDays.map((day) => {
+                      const rec = bundle.mnf_vs_pravah_test_cycles.find(
+                        (c) => c.dma_id === activeZone && c.day_index === day
+                      )
+                      const tag = rec?.has_leak
+                        ? 'Leak'
+                        : rec?.mnf_pred_leak
+                          ? 'MNF FP'
+                          : 'Normal'
+                      return (
+                        <option key={day} value={day}>
+                          Day {day} · {tag}
+                        </option>
+                      )
+                    })}
+                  </select>
+                </label>
+
+                {/* Simulation & Connection Status */}
+                <StatusBadge
+                  tone={mode === 'live' ? 'ok' : 'warn'}
+                  dot
+                  className="hidden xl:inline-flex"
+                >
+                  {mode === 'live' ? 'Live API · WNTR Sim' : 'Offline Snapshot'}
+                </StatusBadge>
+
+                {/* Guided Demo Entry Point */}
+                <button
+                  type="button"
+                  onClick={() => startDemo(0)}
+                  className={cn(
+                    'inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-semibold transition-colors',
+                    demoOpen
+                      ? 'border-[#0369A1] bg-[#F0F9FF] text-[#0369A1]'
+                      : 'border-[#CBD5E1] bg-white text-[#0B1F3A] hover:border-[#0369A1] hover:text-[#0369A1]'
+                  )}
+                >
+                  <Compass className="h-3.5 w-3.5 text-[#0369A1]" />
+                  <span>Guided Tour</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Compact Mobile Context Strip (DMA + Day + Status without horizontal clipping) */}
+            <div className="flex items-center justify-between gap-2 border-t border-[#F1F5F9] bg-[#F8FAFC] px-4 py-1.5 sm:hidden">
+              <div className="flex min-w-0 items-center gap-1.5">
+                <select
                   value={zoneScope}
-                  onChange={setZoneScope}
-                  layoutId="header-zone-pill"
-                  className="hidden sm:inline-flex"
-                />
-
+                  onChange={(e) => setZoneScope(e.target.value as ZoneScope)}
+                  aria-label="Selected DMA zone"
+                  className="max-w-[120px] truncate rounded border border-[#CBD5E1] bg-white px-2 py-1 text-xs font-semibold text-[#0B1F3A]"
+                >
+                  <option value="ALL">All DMAs</option>
+                  <option value="DMA-1">DMA-1</option>
+                  <option value="DMA-2">DMA-2</option>
+                  <option value="DMA-3">DMA-3</option>
+                </select>
                 <select
                   value={selectedDay}
                   onChange={(e) => setSelectedDay(Number(e.target.value))}
-                  aria-label="Select test day"
-                  className="rounded-full border border-slate-200/90 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-800 shadow-2xs transition hover:border-sky-400 focus:border-[#0369A1] focus:outline-none"
+                  aria-label="Selected scenario day"
+                  className="max-w-[130px] truncate rounded border border-[#CBD5E1] bg-white px-2 py-1 font-mono-num text-xs font-semibold text-[#0B1F3A]"
                 >
                   {availableDays.map((day) => {
                     const rec = bundle.mnf_vs_pravah_test_cycles.find(
                       (c) => c.dma_id === activeZone && c.day_index === day
                     )
-                    const tag = rec?.has_leak
-                      ? 'Leak'
-                      : rec?.mnf_pred_leak
-                        ? 'Tank Surge'
-                        : 'Normal'
+                    const tag = rec?.has_leak ? 'Leak' : rec?.mnf_pred_leak ? 'Surge' : 'Normal'
                     return (
                       <option key={day} value={day}>
-                        Day {day} · {tag}
+                        D{day} · {tag}
                       </option>
                     )
                   })}
                 </select>
-              </>
-            )}
+              </div>
+              <StatusBadge tone={mode === 'live' ? 'ok' : 'warn'} dot>
+                {mode === 'live' ? 'Live' : 'Snapshot'}
+              </StatusBadge>
+            </div>
+          </header>
 
-            <StatusBadge
-              tone={mode === 'live' ? 'healthy' : 'caution'}
-              dot
-              pulse={mode === 'live'}
-              className="hidden md:inline-flex"
+          {/* Offline Snapshot Advisory Bar (shown only when backend is unreachable) */}
+          {mode === 'snapshot' && (
+            <div
+              role="status"
+              className="flex flex-wrap items-center justify-between gap-2 border-b border-[#FDE68A] bg-[#FFFBEB] px-4 py-2 text-xs text-[#92400E] sm:px-6 lg:px-8"
             >
-              {mode === 'live' ? 'Live API' : 'Snapshot'}
-            </StatusBadge>
-          </div>
-        </header>
+              <span className="inline-flex items-center gap-1.5 font-medium">
+                <WifiOff className="h-3.5 w-3.5 shrink-0" />
+                Offline Snapshot Mode — Live FastAPI backend unreachable; viewing bundled synthetic WNTR benchmark snapshot.
+              </span>
+              <button
+                type="button"
+                onClick={loadData}
+                className="font-semibold text-[#B45309] underline hover:text-[#78350F]"
+              >
+                Reconnect
+              </button>
+            </div>
+          )}
 
-        {/* Animated Page Container */}
-        <main className="mx-auto w-full max-w-[1440px] flex-1 px-6 py-7 lg:px-8">
-          <AnimatePresence mode="wait">
-            <motion.div
-              key={location.pathname}
-              initial={{ opacity: 0, y: 6 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -4 }}
-              transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
-            >
-              <Routes location={location}>
-                <Route path="/" element={<OverviewView bundle={bundle} />} />
-                <Route path="/map" element={<WaterMapView bundle={bundle} />} />
-                <Route path="/repairs" element={<RepairListView bundle={bundle} />} />
-                <Route
-                  path="/pressure"
-                  element={<PressureControlView bundle={bundle} apiBaseUrl={apiBaseUrl} />}
-                />
-                <Route path="/accuracy" element={<AccuracyProofView bundle={bundle} />} />
-                <Route path="/tests" element={<SensorTestsView bundle={bundle} />} />
-                <Route path="*" element={<Navigate to="/" replace />} />
-              </Routes>
-            </motion.div>
-          </AnimatePresence>
-        </main>
+          {/* Main Content Area */}
+          <main
+            id="main-content"
+            className="mx-auto w-full min-w-0 max-w-[1440px] flex-1 px-4 py-5 sm:px-6 lg:px-8 lg:py-6"
+          >
+            <Routes>
+              <Route path="/" element={<OverviewView bundle={bundle} />} />
+              <Route path="/map" element={<WaterMapView bundle={bundle} />} />
+              <Route path="/repairs" element={<RepairListView bundle={bundle} />} />
+              <Route
+                path="/pressure"
+                element={<PressureControlView bundle={bundle} apiBaseUrl={apiBaseUrl} />}
+              />
+              <Route path="/accuracy" element={<AccuracyProofView bundle={bundle} />} />
+              <Route path="/tests" element={<SensorTestsView bundle={bundle} />} />
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Routes>
+          </main>
+        </div>
+
+        {/* Skippable, Replayable 6-Step Guided Walkthrough */}
+        <GuidedDemoBar bundle={bundle} />
       </div>
-    </div>
   )
 }
