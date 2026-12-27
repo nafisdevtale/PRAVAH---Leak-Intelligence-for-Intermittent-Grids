@@ -1,0 +1,2970 @@
+{
+  "dma_zones": {
+    "DMA-1": {
+      "dma_id": "DMA-1",
+      "name": "North Old Town",
+      "inlet_pipe_id": "DMA1_INLET_PIPE",
+      "prv_id": "DMA1_PRV",
+      "inlet_node_id": "DMA1_INLET",
+      "reservoir_id": "DMA1_RES",
+      "node_ids": [
+        "DMA1_J01",
+        "DMA1_J02",
+        "DMA1_J03",
+        "DMA1_J04",
+        "DMA1_J05",
+        "DMA1_J06",
+        "DMA1_J07",
+        "DMA1_J08",
+        "DMA1_J09",
+        "DMA1_J10",
+        "DMA1_J11",
+        "DMA1_J12",
+        "DMA1_J13"
+      ],
+      "pipe_ids": [
+        "DMA1_P01",
+        "DMA1_P02",
+        "DMA1_P03",
+        "DMA1_P04",
+        "DMA1_P05",
+        "DMA1_P06",
+        "DMA1_P07",
+        "DMA1_P08",
+        "DMA1_P09",
+        "DMA1_P10",
+        "DMA1_P11",
+        "DMA1_P12",
+        "DMA1_P13",
+        "DMA1_P14",
+        "DMA1_P15",
+        "DMA1_P16"
+      ],
+      "sensor_node_ids": [
+        "DMA1_J04",
+        "DMA1_J07",
+        "DMA1_J10",
+        "DMA1_J13"
+      ],
+      "critical_tail_node_id": "DMA1_J13",
+      "area_to_pipes": {
+        "DMA-1-A1-North": [
+          "DMA1_P01",
+          "DMA1_P02",
+          "DMA1_P03",
+          "DMA1_P04"
+        ],
+        "DMA-1-A2-East": [
+          "DMA1_P05",
+          "DMA1_P06",
+          "DMA1_P07",
+          "DMA1_P08"
+        ],
+        "DMA-1-A3-West": [
+          "DMA1_P09",
+          "DMA1_P10",
+          "DMA1_P11",
+          "DMA1_P12"
+        ],
+        "DMA-1-A4-SouthTail": [
+          "DMA1_P13",
+          "DMA1_P14",
+          "DMA1_P15",
+          "DMA1_P16"
+        ]
+      },
+      "nominal_start_min": 330,
+      "nominal_duration_min": 240,
+      "prv_setpoint_m": 32.0,
+      "min_service_pressure_m": 12.0,
+      "favad_n1": 1.08,
+      "num_households": 520
+    },
+    "DMA-2": {
+      "dma_id": "DMA-2",
+      "name": "Central Market",
+      "inlet_pipe_id": "DMA2_INLET_PIPE",
+      "prv_id": "DMA2_PRV",
+      "inlet_node_id": "DMA2_INLET",
+      "reservoir_id": "DMA2_RES",
+      "node_ids": [
+        "DMA2_J01",
+        "DMA2_J02",
+        "DMA2_J03",
+        "DMA2_J04",
+        "DMA2_J05",
+        "DMA2_J06",
+        "DMA2_J07",
+        "DMA2_J08",
+        "DMA2_J09",
+        "DMA2_J10",
+        "DMA2_J11",
+        "DMA2_J12",
+        "DMA2_J13"
+      ],
+      "pipe_ids": [
+        "DMA2_P01",
+        "DMA2_P02",
+        "DMA2_P03",
+        "DMA2_P04",
+        "DMA2_P05",
+        "DMA2_P06",
+        "DMA2_P07",
+        "DMA2_P08",
+        "DMA2_P09",
+        "DMA2_P10",
+        "DMA2_P11",
+        "DMA2_P12",
+        "DMA2_P13",
+        "DMA2_P14",
+        "DMA2_P15",
+        "DMA2_P16"
+      ],
+      "sensor_node_ids": [
+        "DMA2_J04",
+        "DMA2_J07",
+        "DMA2_J10",
+        "DMA2_J13"
+      ],
+      "critical_tail_node_id": "DMA2_J13",
+      "area_to_pipes": {
+        "DMA-2-A1-North": [
+          "DMA2_P01",
+          "DMA2_P02",
+          "DMA2_P03",
+          "DMA2_P04"
+        ],
+        "DMA-2-A2-East": [
+          "DMA2_P05",
+          "DMA2_P06",
+          "DMA2_P07",
+          "DMA2_P08"
+        ],
+        "DMA-2-A3-West": [
+          "DMA2_P09",
+          "DMA2_P10",
+          "DMA2_P11",
+          "DMA2_P12"
+        ],
+        "DMA-2-A4-SouthTail": [
+          "DMA2_P13",
+          "DMA2_P14",
+          "DMA2_P15",
+          "DMA2_P16"
+        ]
+      },
+      "nominal_start_min": 360,
+      "nominal_duration_min": 240,
+      "prv_setpoint_m": 34.0,
+      "min_service_pressure_m": 12.0,
+      "favad_n1": 1.02,
+      "num_households": 610
+    },
+    "DMA-3": {
+      "dma_id": "DMA-3",
+      "name": "South Residential",
+      "inlet_pipe_id": "DMA3_INLET_PIPE",
+      "prv_id": "DMA3_PRV",
+      "inlet_node_id": "DMA3_INLET",
+      "reservoir_id": "DMA3_RES",
+      "node_ids": [
+        "DMA3_J01",
+        "DMA3_J02",
+        "DMA3_J03",
+        "DMA3_J04",
+        "DMA3_J05",
+        "DMA3_J06",
+        "DMA3_J07",
+        "DMA3_J08",
+        "DMA3_J09",
+        "DMA3_J10",
+        "DMA3_J11",
+        "DMA3_J12",
+        "DMA3_J13"
+      ],
+      "pipe_ids": [
+        "DMA3_P01",
+        "DMA3_P02",
+        "DMA3_P03",
+        "DMA3_P04",
+        "DMA3_P05",
+        "DMA3_P06",
+        "DMA3_P07",
+        "DMA3_P08",
+        "DMA3_P09",
+        "DMA3_P10",
+        "DMA3_P11",
+        "DMA3_P12",
+        "DMA3_P13",
+        "DMA3_P14",
+        "DMA3_P15",
+        "DMA3_P16"
+      ],
+      "sensor_node_ids": [
+        "DMA3_J04",
+        "DMA3_J07",
+        "DMA3_J10",
+        "DMA3_J13"
+      ],
+      "critical_tail_node_id": "DMA3_J13",
+      "area_to_pipes": {
+        "DMA-3-A1-North": [
+          "DMA3_P01",
+          "DMA3_P02",
+          "DMA3_P03",
+          "DMA3_P04"
+        ],
+        "DMA-3-A2-East": [
+          "DMA3_P05",
+          "DMA3_P06",
+          "DMA3_P07",
+          "DMA3_P08"
+        ],
+        "DMA-3-A3-West": [
+          "DMA3_P09",
+          "DMA3_P10",
+          "DMA3_P11",
+          "DMA3_P12"
+        ],
+        "DMA-3-A4-SouthTail": [
+          "DMA3_P13",
+          "DMA3_P14",
+          "DMA3_P15",
+          "DMA3_P16"
+        ]
+      },
+      "nominal_start_min": 390,
+      "nominal_duration_min": 240,
+      "prv_setpoint_m": 30.0,
+      "min_service_pressure_m": 12.0,
+      "favad_n1": 1.12,
+      "num_households": 460
+    }
+  },
+  "pipe_segments": {
+    "DMA1_P01": {
+      "pipe_id": "DMA1_P01",
+      "dma_id": "DMA-1",
+      "area_id": "DMA-1-A1-North",
+      "start_node": "DMA1_J01",
+      "end_node": "DMA1_J02",
+      "length_m": 260.0,
+      "diameter_m": 0.125,
+      "roughness": 100.0,
+      "material": "CI",
+      "favad_n1": 1.08,
+      "start_xy": [
+        120.0,
+        1250.0
+      ],
+      "end_xy": [
+        260.0,
+        1430.0
+      ],
+      "midpoint_xy": [
+        190.0,
+        1340.0
+      ],
+      "start_latlon": [
+        18.531648,
+        73.857837
+      ],
+      "end_latlon": [
+        18.533268,
+        73.859163
+      ],
+      "midpoint_latlon": [
+        18.532458,
+        73.8585
+      ]
+    },
+    "DMA1_P02": {
+      "pipe_id": "DMA1_P02",
+      "dma_id": "DMA-1",
+      "area_id": "DMA-1-A1-North",
+      "start_node": "DMA1_J02",
+      "end_node": "DMA1_J03",
+      "length_m": 250.0,
+      "diameter_m": 0.1,
+      "roughness": 100.0,
+      "material": "PVC",
+      "favad_n1": 1.08,
+      "start_xy": [
+        260.0,
+        1430.0
+      ],
+      "end_xy": [
+        460.0,
+        1510.0
+      ],
+      "midpoint_xy": [
+        360.0,
+        1470.0
+      ],
+      "start_latlon": [
+        18.533268,
+        73.859163
+      ],
+      "end_latlon": [
+        18.533987,
+        73.861058
+      ],
+      "midpoint_latlon": [
+        18.533628,
+        73.860111
+      ]
+    },
+    "DMA1_P03": {
+      "pipe_id": "DMA1_P03",
+      "dma_id": "DMA-1",
+      "area_id": "DMA-1-A1-North",
+      "start_node": "DMA1_J03",
+      "end_node": "DMA1_J04",
+      "length_m": 240.0,
+      "diameter_m": 0.09,
+      "roughness": 95.0,
+      "material": "PVC",
+      "favad_n1": 1.08,
+      "start_xy": [
+        460.0,
+        1510.0
+      ],
+      "end_xy": [
+        660.0,
+        1460.0
+      ],
+      "midpoint_xy": [
+        560.0,
+        1485.0
+      ],
+      "start_latlon": [
+        18.533987,
+        73.861058
+      ],
+      "end_latlon": [
+        18.533538,
+        73.862953
+      ],
+      "midpoint_latlon": [
+        18.533762,
+        73.862005
+      ]
+    },
+    "DMA1_P04": {
+      "pipe_id": "DMA1_P04",
+      "dma_id": "DMA-1",
+      "area_id": "DMA-1-A1-North",
+      "start_node": "DMA1_J02",
+      "end_node": "DMA1_J04",
+      "length_m": 420.0,
+      "diameter_m": 0.085,
+      "roughness": 95.0,
+      "material": "PVC",
+      "favad_n1": 1.08,
+      "start_xy": [
+        260.0,
+        1430.0
+      ],
+      "end_xy": [
+        660.0,
+        1460.0
+      ],
+      "midpoint_xy": [
+        460.0,
+        1445.0
+      ],
+      "start_latlon": [
+        18.533268,
+        73.859163
+      ],
+      "end_latlon": [
+        18.533538,
+        73.862953
+      ],
+      "midpoint_latlon": [
+        18.533403,
+        73.861058
+      ]
+    },
+    "DMA1_P05": {
+      "pipe_id": "DMA1_P05",
+      "dma_id": "DMA-1",
+      "area_id": "DMA-1-A2-East",
+      "start_node": "DMA1_J01",
+      "end_node": "DMA1_J05",
+      "length_m": 260.0,
+      "diameter_m": 0.135,
+      "roughness": 105.0,
+      "material": "CI",
+      "favad_n1": 1.08,
+      "start_xy": [
+        120.0,
+        1250.0
+      ],
+      "end_xy": [
+        340.0,
+        1260.0
+      ],
+      "midpoint_xy": [
+        230.0,
+        1255.0
+      ],
+      "start_latlon": [
+        18.531648,
+        73.857837
+      ],
+      "end_latlon": [
+        18.531738,
+        73.859921
+      ],
+      "midpoint_latlon": [
+        18.531693,
+        73.858879
+      ]
+    },
+    "DMA1_P06": {
+      "pipe_id": "DMA1_P06",
+      "dma_id": "DMA-1",
+      "area_id": "DMA-1-A2-East",
+      "start_node": "DMA1_J05",
+      "end_node": "DMA1_J06",
+      "length_m": 250.0,
+      "diameter_m": 0.11,
+      "roughness": 100.0,
+      "material": "PVC",
+      "favad_n1": 1.08,
+      "start_xy": [
+        340.0,
+        1260.0
+      ],
+      "end_xy": [
+        560.0,
+        1280.0
+      ],
+      "midpoint_xy": [
+        450.0,
+        1270.0
+      ],
+      "start_latlon": [
+        18.531738,
+        73.859921
+      ],
+      "end_latlon": [
+        18.531918,
+        73.862005
+      ],
+      "midpoint_latlon": [
+        18.531828,
+        73.860963
+      ]
+    },
+    "DMA1_P07": {
+      "pipe_id": "DMA1_P07",
+      "dma_id": "DMA-1",
+      "area_id": "DMA-1-A2-East",
+      "start_node": "DMA1_J06",
+      "end_node": "DMA1_J07",
+      "length_m": 260.0,
+      "diameter_m": 0.095,
+      "roughness": 95.0,
+      "material": "PVC",
+      "favad_n1": 1.08,
+      "start_xy": [
+        560.0,
+        1280.0
+      ],
+      "end_xy": [
+        790.0,
+        1260.0
+      ],
+      "midpoint_xy": [
+        675.0,
+        1270.0
+      ],
+      "start_latlon": [
+        18.531918,
+        73.862005
+      ],
+      "end_latlon": [
+        18.531738,
+        73.864184
+      ],
+      "midpoint_latlon": [
+        18.531828,
+        73.863095
+      ]
+    },
+    "DMA1_P08": {
+      "pipe_id": "DMA1_P08",
+      "dma_id": "DMA-1",
+      "area_id": "DMA-1-A2-East",
+      "start_node": "DMA1_J05",
+      "end_node": "DMA1_J07",
+      "length_m": 450.0,
+      "diameter_m": 0.085,
+      "roughness": 95.0,
+      "material": "PVC",
+      "favad_n1": 1.08,
+      "start_xy": [
+        340.0,
+        1260.0
+      ],
+      "end_xy": [
+        790.0,
+        1260.0
+      ],
+      "midpoint_xy": [
+        565.0,
+        1260.0
+      ],
+      "start_latlon": [
+        18.531738,
+        73.859921
+      ],
+      "end_latlon": [
+        18.531738,
+        73.864184
+      ],
+      "midpoint_latlon": [
+        18.531738,
+        73.862053
+      ]
+    },
+    "DMA1_P09": {
+      "pipe_id": "DMA1_P09",
+      "dma_id": "DMA-1",
+      "area_id": "DMA-1-A3-West",
+      "start_node": "DMA1_J01",
+      "end_node": "DMA1_J08",
+      "length_m": 250.0,
+      "diameter_m": 0.125,
+      "roughness": 100.0,
+      "material": "CI",
+      "favad_n1": 1.08,
+      "start_xy": [
+        120.0,
+        1250.0
+      ],
+      "end_xy": [
+        240.0,
+        1070.0
+      ],
+      "midpoint_xy": [
+        180.0,
+        1160.0
+      ],
+      "start_latlon": [
+        18.531648,
+        73.857837
+      ],
+      "end_latlon": [
+        18.530028,
+        73.858974
+      ],
+      "midpoint_latlon": [
+        18.530838,
+        73.858405
+      ]
+    },
+    "DMA1_P10": {
+      "pipe_id": "DMA1_P10",
+      "dma_id": "DMA-1",
+      "area_id": "DMA-1-A3-West",
+      "start_node": "DMA1_J08",
+      "end_node": "DMA1_J09",
+      "length_m": 240.0,
+      "diameter_m": 0.1,
+      "roughness": 100.0,
+      "material": "PVC",
+      "favad_n1": 1.08,
+      "start_xy": [
+        240.0,
+        1070.0
+      ],
+      "end_xy": [
+        430.0,
+        1020.0
+      ],
+      "midpoint_xy": [
+        335.0,
+        1045.0
+      ],
+      "start_latlon": [
+        18.530028,
+        73.858974
+      ],
+      "end_latlon": [
+        18.529578,
+        73.860774
+      ],
+      "midpoint_latlon": [
+        18.529803,
+        73.859874
+      ]
+    },
+    "DMA1_P11": {
+      "pipe_id": "DMA1_P11",
+      "dma_id": "DMA-1",
+      "area_id": "DMA-1-A3-West",
+      "start_node": "DMA1_J09",
+      "end_node": "DMA1_J10",
+      "length_m": 240.0,
+      "diameter_m": 0.09,
+      "roughness": 95.0,
+      "material": "PVC",
+      "favad_n1": 1.08,
+      "start_xy": [
+        430.0,
+        1020.0
+      ],
+      "end_xy": [
+        630.0,
+        1000.0
+      ],
+      "midpoint_xy": [
+        530.0,
+        1010.0
+      ],
+      "start_latlon": [
+        18.529578,
+        73.860774
+      ],
+      "end_latlon": [
+        18.529398,
+        73.862668
+      ],
+      "midpoint_latlon": [
+        18.529488,
+        73.861721
+      ]
+    },
+    "DMA1_P12": {
+      "pipe_id": "DMA1_P12",
+      "dma_id": "DMA-1",
+      "area_id": "DMA-1-A3-West",
+      "start_node": "DMA1_J08",
+      "end_node": "DMA1_J10",
+      "length_m": 410.0,
+      "diameter_m": 0.085,
+      "roughness": 95.0,
+      "material": "PVC",
+      "favad_n1": 1.08,
+      "start_xy": [
+        240.0,
+        1070.0
+      ],
+      "end_xy": [
+        630.0,
+        1000.0
+      ],
+      "midpoint_xy": [
+        435.0,
+        1035.0
+      ],
+      "start_latlon": [
+        18.530028,
+        73.858974
+      ],
+      "end_latlon": [
+        18.529398,
+        73.862668
+      ],
+      "midpoint_latlon": [
+        18.529713,
+        73.860821
+      ]
+    },
+    "DMA1_P13": {
+      "pipe_id": "DMA1_P13",
+      "dma_id": "DMA-1",
+      "area_id": "DMA-1-A4-SouthTail",
+      "start_node": "DMA1_J06",
+      "end_node": "DMA1_J11",
+      "length_m": 210.0,
+      "diameter_m": 0.1,
+      "roughness": 100.0,
+      "material": "PVC",
+      "favad_n1": 1.08,
+      "start_xy": [
+        560.0,
+        1280.0
+      ],
+      "end_xy": [
+        620.0,
+        1160.0
+      ],
+      "midpoint_xy": [
+        590.0,
+        1220.0
+      ],
+      "start_latlon": [
+        18.531918,
+        73.862005
+      ],
+      "end_latlon": [
+        18.530838,
+        73.862574
+      ],
+      "midpoint_latlon": [
+        18.531378,
+        73.86229
+      ]
+    },
+    "DMA1_P14": {
+      "pipe_id": "DMA1_P14",
+      "dma_id": "DMA-1",
+      "area_id": "DMA-1-A4-SouthTail",
+      "start_node": "DMA1_J11",
+      "end_node": "DMA1_J12",
+      "length_m": 220.0,
+      "diameter_m": 0.095,
+      "roughness": 95.0,
+      "material": "PVC",
+      "favad_n1": 1.08,
+      "start_xy": [
+        620.0,
+        1160.0
+      ],
+      "end_xy": [
+        790.0,
+        1110.0
+      ],
+      "midpoint_xy": [
+        705.0,
+        1135.0
+      ],
+      "start_latlon": [
+        18.530838,
+        73.862574
+      ],
+      "end_latlon": [
+        18.530388,
+        73.864184
+      ],
+      "midpoint_latlon": [
+        18.530613,
+        73.863379
+      ]
+    },
+    "DMA1_P15": {
+      "pipe_id": "DMA1_P15",
+      "dma_id": "DMA-1",
+      "area_id": "DMA-1-A4-SouthTail",
+      "start_node": "DMA1_J12",
+      "end_node": "DMA1_J13",
+      "length_m": 210.0,
+      "diameter_m": 0.085,
+      "roughness": 93.0,
+      "material": "PVC",
+      "favad_n1": 1.08,
+      "start_xy": [
+        790.0,
+        1110.0
+      ],
+      "end_xy": [
+        950.0,
+        1070.0
+      ],
+      "midpoint_xy": [
+        870.0,
+        1090.0
+      ],
+      "start_latlon": [
+        18.530388,
+        73.864184
+      ],
+      "end_latlon": [
+        18.530028,
+        73.8657
+      ],
+      "midpoint_latlon": [
+        18.530208,
+        73.864942
+      ]
+    },
+    "DMA1_P16": {
+      "pipe_id": "DMA1_P16",
+      "dma_id": "DMA-1",
+      "area_id": "DMA-1-A4-SouthTail",
+      "start_node": "DMA1_J09",
+      "end_node": "DMA1_J12",
+      "length_m": 390.0,
+      "diameter_m": 0.08,
+      "roughness": 93.0,
+      "material": "PVC",
+      "favad_n1": 1.08,
+      "start_xy": [
+        430.0,
+        1020.0
+      ],
+      "end_xy": [
+        790.0,
+        1110.0
+      ],
+      "midpoint_xy": [
+        610.0,
+        1065.0
+      ],
+      "start_latlon": [
+        18.529578,
+        73.860774
+      ],
+      "end_latlon": [
+        18.530388,
+        73.864184
+      ],
+      "midpoint_latlon": [
+        18.529983,
+        73.862479
+      ]
+    },
+    "DMA2_P01": {
+      "pipe_id": "DMA2_P01",
+      "dma_id": "DMA-2",
+      "area_id": "DMA-2-A1-North",
+      "start_node": "DMA2_J01",
+      "end_node": "DMA2_J02",
+      "length_m": 260.0,
+      "diameter_m": 0.125,
+      "roughness": 105.0,
+      "material": "DI",
+      "favad_n1": 1.02,
+      "start_xy": [
+        1370.0,
+        650.0
+      ],
+      "end_xy": [
+        1510.0,
+        830.0
+      ],
+      "midpoint_xy": [
+        1440.0,
+        740.0
+      ],
+      "start_latlon": [
+        18.526249,
+        73.869679
+      ],
+      "end_latlon": [
+        18.527869,
+        73.871005
+      ],
+      "midpoint_latlon": [
+        18.527059,
+        73.870342
+      ]
+    },
+    "DMA2_P02": {
+      "pipe_id": "DMA2_P02",
+      "dma_id": "DMA-2",
+      "area_id": "DMA-2-A1-North",
+      "start_node": "DMA2_J02",
+      "end_node": "DMA2_J03",
+      "length_m": 250.0,
+      "diameter_m": 0.1,
+      "roughness": 105.0,
+      "material": "PVC",
+      "favad_n1": 1.02,
+      "start_xy": [
+        1510.0,
+        830.0
+      ],
+      "end_xy": [
+        1710.0,
+        910.0
+      ],
+      "midpoint_xy": [
+        1610.0,
+        870.0
+      ],
+      "start_latlon": [
+        18.527869,
+        73.871005
+      ],
+      "end_latlon": [
+        18.528588,
+        73.8729
+      ],
+      "midpoint_latlon": [
+        18.528229,
+        73.871953
+      ]
+    },
+    "DMA2_P03": {
+      "pipe_id": "DMA2_P03",
+      "dma_id": "DMA-2",
+      "area_id": "DMA-2-A1-North",
+      "start_node": "DMA2_J03",
+      "end_node": "DMA2_J04",
+      "length_m": 240.0,
+      "diameter_m": 0.09,
+      "roughness": 100.0,
+      "material": "PVC",
+      "favad_n1": 1.02,
+      "start_xy": [
+        1710.0,
+        910.0
+      ],
+      "end_xy": [
+        1910.0,
+        860.0
+      ],
+      "midpoint_xy": [
+        1810.0,
+        885.0
+      ],
+      "start_latlon": [
+        18.528588,
+        73.8729
+      ],
+      "end_latlon": [
+        18.528139,
+        73.874795
+      ],
+      "midpoint_latlon": [
+        18.528364,
+        73.873847
+      ]
+    },
+    "DMA2_P04": {
+      "pipe_id": "DMA2_P04",
+      "dma_id": "DMA-2",
+      "area_id": "DMA-2-A1-North",
+      "start_node": "DMA2_J02",
+      "end_node": "DMA2_J04",
+      "length_m": 420.0,
+      "diameter_m": 0.085,
+      "roughness": 100.0,
+      "material": "PVC",
+      "favad_n1": 1.02,
+      "start_xy": [
+        1510.0,
+        830.0
+      ],
+      "end_xy": [
+        1910.0,
+        860.0
+      ],
+      "midpoint_xy": [
+        1710.0,
+        845.0
+      ],
+      "start_latlon": [
+        18.527869,
+        73.871005
+      ],
+      "end_latlon": [
+        18.528139,
+        73.874795
+      ],
+      "midpoint_latlon": [
+        18.528004,
+        73.8729
+      ]
+    },
+    "DMA2_P05": {
+      "pipe_id": "DMA2_P05",
+      "dma_id": "DMA-2",
+      "area_id": "DMA-2-A2-East",
+      "start_node": "DMA2_J01",
+      "end_node": "DMA2_J05",
+      "length_m": 260.0,
+      "diameter_m": 0.135,
+      "roughness": 110.0,
+      "material": "DI",
+      "favad_n1": 1.02,
+      "start_xy": [
+        1370.0,
+        650.0
+      ],
+      "end_xy": [
+        1590.0,
+        660.0
+      ],
+      "midpoint_xy": [
+        1480.0,
+        655.0
+      ],
+      "start_latlon": [
+        18.526249,
+        73.869679
+      ],
+      "end_latlon": [
+        18.526339,
+        73.871763
+      ],
+      "midpoint_latlon": [
+        18.526294,
+        73.870721
+      ]
+    },
+    "DMA2_P06": {
+      "pipe_id": "DMA2_P06",
+      "dma_id": "DMA-2",
+      "area_id": "DMA-2-A2-East",
+      "start_node": "DMA2_J05",
+      "end_node": "DMA2_J06",
+      "length_m": 250.0,
+      "diameter_m": 0.11,
+      "roughness": 105.0,
+      "material": "PVC",
+      "favad_n1": 1.02,
+      "start_xy": [
+        1590.0,
+        660.0
+      ],
+      "end_xy": [
+        1810.0,
+        680.0
+      ],
+      "midpoint_xy": [
+        1700.0,
+        670.0
+      ],
+      "start_latlon": [
+        18.526339,
+        73.871763
+      ],
+      "end_latlon": [
+        18.526519,
+        73.873847
+      ],
+      "midpoint_latlon": [
+        18.526429,
+        73.872805
+      ]
+    },
+    "DMA2_P07": {
+      "pipe_id": "DMA2_P07",
+      "dma_id": "DMA-2",
+      "area_id": "DMA-2-A2-East",
+      "start_node": "DMA2_J06",
+      "end_node": "DMA2_J07",
+      "length_m": 260.0,
+      "diameter_m": 0.095,
+      "roughness": 100.0,
+      "material": "PVC",
+      "favad_n1": 1.02,
+      "start_xy": [
+        1810.0,
+        680.0
+      ],
+      "end_xy": [
+        2040.0,
+        660.0
+      ],
+      "midpoint_xy": [
+        1925.0,
+        670.0
+      ],
+      "start_latlon": [
+        18.526519,
+        73.873847
+      ],
+      "end_latlon": [
+        18.526339,
+        73.876026
+      ],
+      "midpoint_latlon": [
+        18.526429,
+        73.874937
+      ]
+    },
+    "DMA2_P08": {
+      "pipe_id": "DMA2_P08",
+      "dma_id": "DMA-2",
+      "area_id": "DMA-2-A2-East",
+      "start_node": "DMA2_J05",
+      "end_node": "DMA2_J07",
+      "length_m": 450.0,
+      "diameter_m": 0.085,
+      "roughness": 100.0,
+      "material": "PVC",
+      "favad_n1": 1.02,
+      "start_xy": [
+        1590.0,
+        660.0
+      ],
+      "end_xy": [
+        2040.0,
+        660.0
+      ],
+      "midpoint_xy": [
+        1815.0,
+        660.0
+      ],
+      "start_latlon": [
+        18.526339,
+        73.871763
+      ],
+      "end_latlon": [
+        18.526339,
+        73.876026
+      ],
+      "midpoint_latlon": [
+        18.526339,
+        73.873895
+      ]
+    },
+    "DMA2_P09": {
+      "pipe_id": "DMA2_P09",
+      "dma_id": "DMA-2",
+      "area_id": "DMA-2-A3-West",
+      "start_node": "DMA2_J01",
+      "end_node": "DMA2_J08",
+      "length_m": 250.0,
+      "diameter_m": 0.125,
+      "roughness": 105.0,
+      "material": "DI",
+      "favad_n1": 1.02,
+      "start_xy": [
+        1370.0,
+        650.0
+      ],
+      "end_xy": [
+        1490.0,
+        470.0
+      ],
+      "midpoint_xy": [
+        1430.0,
+        560.0
+      ],
+      "start_latlon": [
+        18.526249,
+        73.869679
+      ],
+      "end_latlon": [
+        18.524629,
+        73.870816
+      ],
+      "midpoint_latlon": [
+        18.525439,
+        73.870247
+      ]
+    },
+    "DMA2_P10": {
+      "pipe_id": "DMA2_P10",
+      "dma_id": "DMA-2",
+      "area_id": "DMA-2-A3-West",
+      "start_node": "DMA2_J08",
+      "end_node": "DMA2_J09",
+      "length_m": 240.0,
+      "diameter_m": 0.1,
+      "roughness": 105.0,
+      "material": "PVC",
+      "favad_n1": 1.02,
+      "start_xy": [
+        1490.0,
+        470.0
+      ],
+      "end_xy": [
+        1680.0,
+        420.0
+      ],
+      "midpoint_xy": [
+        1585.0,
+        445.0
+      ],
+      "start_latlon": [
+        18.524629,
+        73.870816
+      ],
+      "end_latlon": [
+        18.524179,
+        73.872616
+      ],
+      "midpoint_latlon": [
+        18.524404,
+        73.871716
+      ]
+    },
+    "DMA2_P11": {
+      "pipe_id": "DMA2_P11",
+      "dma_id": "DMA-2",
+      "area_id": "DMA-2-A3-West",
+      "start_node": "DMA2_J09",
+      "end_node": "DMA2_J10",
+      "length_m": 240.0,
+      "diameter_m": 0.09,
+      "roughness": 100.0,
+      "material": "PVC",
+      "favad_n1": 1.02,
+      "start_xy": [
+        1680.0,
+        420.0
+      ],
+      "end_xy": [
+        1880.0,
+        400.0
+      ],
+      "midpoint_xy": [
+        1780.0,
+        410.0
+      ],
+      "start_latlon": [
+        18.524179,
+        73.872616
+      ],
+      "end_latlon": [
+        18.523999,
+        73.874511
+      ],
+      "midpoint_latlon": [
+        18.524089,
+        73.873563
+      ]
+    },
+    "DMA2_P12": {
+      "pipe_id": "DMA2_P12",
+      "dma_id": "DMA-2",
+      "area_id": "DMA-2-A3-West",
+      "start_node": "DMA2_J08",
+      "end_node": "DMA2_J10",
+      "length_m": 410.0,
+      "diameter_m": 0.085,
+      "roughness": 100.0,
+      "material": "PVC",
+      "favad_n1": 1.02,
+      "start_xy": [
+        1490.0,
+        470.0
+      ],
+      "end_xy": [
+        1880.0,
+        400.0
+      ],
+      "midpoint_xy": [
+        1685.0,
+        435.0
+      ],
+      "start_latlon": [
+        18.524629,
+        73.870816
+      ],
+      "end_latlon": [
+        18.523999,
+        73.874511
+      ],
+      "midpoint_latlon": [
+        18.524314,
+        73.872663
+      ]
+    },
+    "DMA2_P13": {
+      "pipe_id": "DMA2_P13",
+      "dma_id": "DMA-2",
+      "area_id": "DMA-2-A4-SouthTail",
+      "start_node": "DMA2_J06",
+      "end_node": "DMA2_J11",
+      "length_m": 210.0,
+      "diameter_m": 0.1,
+      "roughness": 105.0,
+      "material": "PVC",
+      "favad_n1": 1.02,
+      "start_xy": [
+        1810.0,
+        680.0
+      ],
+      "end_xy": [
+        1870.0,
+        560.0
+      ],
+      "midpoint_xy": [
+        1840.0,
+        620.0
+      ],
+      "start_latlon": [
+        18.526519,
+        73.873847
+      ],
+      "end_latlon": [
+        18.525439,
+        73.874416
+      ],
+      "midpoint_latlon": [
+        18.525979,
+        73.874132
+      ]
+    },
+    "DMA2_P14": {
+      "pipe_id": "DMA2_P14",
+      "dma_id": "DMA-2",
+      "area_id": "DMA-2-A4-SouthTail",
+      "start_node": "DMA2_J11",
+      "end_node": "DMA2_J12",
+      "length_m": 220.0,
+      "diameter_m": 0.095,
+      "roughness": 100.0,
+      "material": "PVC",
+      "favad_n1": 1.02,
+      "start_xy": [
+        1870.0,
+        560.0
+      ],
+      "end_xy": [
+        2040.0,
+        510.0
+      ],
+      "midpoint_xy": [
+        1955.0,
+        535.0
+      ],
+      "start_latlon": [
+        18.525439,
+        73.874416
+      ],
+      "end_latlon": [
+        18.524989,
+        73.876026
+      ],
+      "midpoint_latlon": [
+        18.525214,
+        73.875221
+      ]
+    },
+    "DMA2_P15": {
+      "pipe_id": "DMA2_P15",
+      "dma_id": "DMA-2",
+      "area_id": "DMA-2-A4-SouthTail",
+      "start_node": "DMA2_J12",
+      "end_node": "DMA2_J13",
+      "length_m": 210.0,
+      "diameter_m": 0.085,
+      "roughness": 98.0,
+      "material": "PVC",
+      "favad_n1": 1.02,
+      "start_xy": [
+        2040.0,
+        510.0
+      ],
+      "end_xy": [
+        2200.0,
+        470.0
+      ],
+      "midpoint_xy": [
+        2120.0,
+        490.0
+      ],
+      "start_latlon": [
+        18.524989,
+        73.876026
+      ],
+      "end_latlon": [
+        18.524629,
+        73.877542
+      ],
+      "midpoint_latlon": [
+        18.524809,
+        73.876784
+      ]
+    },
+    "DMA2_P16": {
+      "pipe_id": "DMA2_P16",
+      "dma_id": "DMA-2",
+      "area_id": "DMA-2-A4-SouthTail",
+      "start_node": "DMA2_J09",
+      "end_node": "DMA2_J12",
+      "length_m": 390.0,
+      "diameter_m": 0.08,
+      "roughness": 98.0,
+      "material": "PVC",
+      "favad_n1": 1.02,
+      "start_xy": [
+        1680.0,
+        420.0
+      ],
+      "end_xy": [
+        2040.0,
+        510.0
+      ],
+      "midpoint_xy": [
+        1860.0,
+        465.0
+      ],
+      "start_latlon": [
+        18.524179,
+        73.872616
+      ],
+      "end_latlon": [
+        18.524989,
+        73.876026
+      ],
+      "midpoint_latlon": [
+        18.524584,
+        73.874321
+      ]
+    },
+    "DMA3_P01": {
+      "pipe_id": "DMA3_P01",
+      "dma_id": "DMA-3",
+      "area_id": "DMA-3-A1-North",
+      "start_node": "DMA3_J01",
+      "end_node": "DMA3_J02",
+      "length_m": 260.0,
+      "diameter_m": 0.125,
+      "roughness": 110.0,
+      "material": "HDPE",
+      "favad_n1": 1.12,
+      "start_xy": [
+        370.0,
+        -50.0
+      ],
+      "end_xy": [
+        510.0,
+        130.0
+      ],
+      "midpoint_xy": [
+        440.0,
+        40.0
+      ],
+      "start_latlon": [
+        18.51995,
+        73.860205
+      ],
+      "end_latlon": [
+        18.52157,
+        73.861532
+      ],
+      "midpoint_latlon": [
+        18.52076,
+        73.860868
+      ]
+    },
+    "DMA3_P02": {
+      "pipe_id": "DMA3_P02",
+      "dma_id": "DMA-3",
+      "area_id": "DMA-3-A1-North",
+      "start_node": "DMA3_J02",
+      "end_node": "DMA3_J03",
+      "length_m": 250.0,
+      "diameter_m": 0.1,
+      "roughness": 110.0,
+      "material": "PVC",
+      "favad_n1": 1.12,
+      "start_xy": [
+        510.0,
+        130.0
+      ],
+      "end_xy": [
+        710.0,
+        210.0
+      ],
+      "midpoint_xy": [
+        610.0,
+        170.0
+      ],
+      "start_latlon": [
+        18.52157,
+        73.861532
+      ],
+      "end_latlon": [
+        18.52229,
+        73.863426
+      ],
+      "midpoint_latlon": [
+        18.52193,
+        73.862479
+      ]
+    },
+    "DMA3_P03": {
+      "pipe_id": "DMA3_P03",
+      "dma_id": "DMA-3",
+      "area_id": "DMA-3-A1-North",
+      "start_node": "DMA3_J03",
+      "end_node": "DMA3_J04",
+      "length_m": 240.0,
+      "diameter_m": 0.09,
+      "roughness": 105.0,
+      "material": "PVC",
+      "favad_n1": 1.12,
+      "start_xy": [
+        710.0,
+        210.0
+      ],
+      "end_xy": [
+        910.0,
+        160.0
+      ],
+      "midpoint_xy": [
+        810.0,
+        185.0
+      ],
+      "start_latlon": [
+        18.52229,
+        73.863426
+      ],
+      "end_latlon": [
+        18.52184,
+        73.865321
+      ],
+      "midpoint_latlon": [
+        18.522065,
+        73.864374
+      ]
+    },
+    "DMA3_P04": {
+      "pipe_id": "DMA3_P04",
+      "dma_id": "DMA-3",
+      "area_id": "DMA-3-A1-North",
+      "start_node": "DMA3_J02",
+      "end_node": "DMA3_J04",
+      "length_m": 420.0,
+      "diameter_m": 0.085,
+      "roughness": 105.0,
+      "material": "PVC",
+      "favad_n1": 1.12,
+      "start_xy": [
+        510.0,
+        130.0
+      ],
+      "end_xy": [
+        910.0,
+        160.0
+      ],
+      "midpoint_xy": [
+        710.0,
+        145.0
+      ],
+      "start_latlon": [
+        18.52157,
+        73.861532
+      ],
+      "end_latlon": [
+        18.52184,
+        73.865321
+      ],
+      "midpoint_latlon": [
+        18.521705,
+        73.863426
+      ]
+    },
+    "DMA3_P05": {
+      "pipe_id": "DMA3_P05",
+      "dma_id": "DMA-3",
+      "area_id": "DMA-3-A2-East",
+      "start_node": "DMA3_J01",
+      "end_node": "DMA3_J05",
+      "length_m": 260.0,
+      "diameter_m": 0.135,
+      "roughness": 115.0,
+      "material": "HDPE",
+      "favad_n1": 1.12,
+      "start_xy": [
+        370.0,
+        -50.0
+      ],
+      "end_xy": [
+        590.0,
+        -40.0
+      ],
+      "midpoint_xy": [
+        480.0,
+        -45.0
+      ],
+      "start_latlon": [
+        18.51995,
+        73.860205
+      ],
+      "end_latlon": [
+        18.52004,
+        73.86229
+      ],
+      "midpoint_latlon": [
+        18.519995,
+        73.861247
+      ]
+    },
+    "DMA3_P06": {
+      "pipe_id": "DMA3_P06",
+      "dma_id": "DMA-3",
+      "area_id": "DMA-3-A2-East",
+      "start_node": "DMA3_J05",
+      "end_node": "DMA3_J06",
+      "length_m": 250.0,
+      "diameter_m": 0.11,
+      "roughness": 110.0,
+      "material": "PVC",
+      "favad_n1": 1.12,
+      "start_xy": [
+        590.0,
+        -40.0
+      ],
+      "end_xy": [
+        810.0,
+        -20.0
+      ],
+      "midpoint_xy": [
+        700.0,
+        -30.0
+      ],
+      "start_latlon": [
+        18.52004,
+        73.86229
+      ],
+      "end_latlon": [
+        18.52022,
+        73.864374
+      ],
+      "midpoint_latlon": [
+        18.52013,
+        73.863332
+      ]
+    },
+    "DMA3_P07": {
+      "pipe_id": "DMA3_P07",
+      "dma_id": "DMA-3",
+      "area_id": "DMA-3-A2-East",
+      "start_node": "DMA3_J06",
+      "end_node": "DMA3_J07",
+      "length_m": 260.0,
+      "diameter_m": 0.095,
+      "roughness": 105.0,
+      "material": "PVC",
+      "favad_n1": 1.12,
+      "start_xy": [
+        810.0,
+        -20.0
+      ],
+      "end_xy": [
+        1040.0,
+        -40.0
+      ],
+      "midpoint_xy": [
+        925.0,
+        -30.0
+      ],
+      "start_latlon": [
+        18.52022,
+        73.864374
+      ],
+      "end_latlon": [
+        18.52004,
+        73.866553
+      ],
+      "midpoint_latlon": [
+        18.52013,
+        73.865463
+      ]
+    },
+    "DMA3_P08": {
+      "pipe_id": "DMA3_P08",
+      "dma_id": "DMA-3",
+      "area_id": "DMA-3-A2-East",
+      "start_node": "DMA3_J05",
+      "end_node": "DMA3_J07",
+      "length_m": 450.0,
+      "diameter_m": 0.085,
+      "roughness": 105.0,
+      "material": "PVC",
+      "favad_n1": 1.12,
+      "start_xy": [
+        590.0,
+        -40.0
+      ],
+      "end_xy": [
+        1040.0,
+        -40.0
+      ],
+      "midpoint_xy": [
+        815.0,
+        -40.0
+      ],
+      "start_latlon": [
+        18.52004,
+        73.86229
+      ],
+      "end_latlon": [
+        18.52004,
+        73.866553
+      ],
+      "midpoint_latlon": [
+        18.52004,
+        73.864421
+      ]
+    },
+    "DMA3_P09": {
+      "pipe_id": "DMA3_P09",
+      "dma_id": "DMA-3",
+      "area_id": "DMA-3-A3-West",
+      "start_node": "DMA3_J01",
+      "end_node": "DMA3_J08",
+      "length_m": 250.0,
+      "diameter_m": 0.125,
+      "roughness": 110.0,
+      "material": "HDPE",
+      "favad_n1": 1.12,
+      "start_xy": [
+        370.0,
+        -50.0
+      ],
+      "end_xy": [
+        490.0,
+        -230.0
+      ],
+      "midpoint_xy": [
+        430.0,
+        -140.0
+      ],
+      "start_latlon": [
+        18.51995,
+        73.860205
+      ],
+      "end_latlon": [
+        18.51833,
+        73.861342
+      ],
+      "midpoint_latlon": [
+        18.51914,
+        73.860774
+      ]
+    },
+    "DMA3_P10": {
+      "pipe_id": "DMA3_P10",
+      "dma_id": "DMA-3",
+      "area_id": "DMA-3-A3-West",
+      "start_node": "DMA3_J08",
+      "end_node": "DMA3_J09",
+      "length_m": 240.0,
+      "diameter_m": 0.1,
+      "roughness": 110.0,
+      "material": "PVC",
+      "favad_n1": 1.12,
+      "start_xy": [
+        490.0,
+        -230.0
+      ],
+      "end_xy": [
+        680.0,
+        -280.0
+      ],
+      "midpoint_xy": [
+        585.0,
+        -255.0
+      ],
+      "start_latlon": [
+        18.51833,
+        73.861342
+      ],
+      "end_latlon": [
+        18.51788,
+        73.863142
+      ],
+      "midpoint_latlon": [
+        18.518105,
+        73.862242
+      ]
+    },
+    "DMA3_P11": {
+      "pipe_id": "DMA3_P11",
+      "dma_id": "DMA-3",
+      "area_id": "DMA-3-A3-West",
+      "start_node": "DMA3_J09",
+      "end_node": "DMA3_J10",
+      "length_m": 240.0,
+      "diameter_m": 0.09,
+      "roughness": 105.0,
+      "material": "PVC",
+      "favad_n1": 1.12,
+      "start_xy": [
+        680.0,
+        -280.0
+      ],
+      "end_xy": [
+        880.0,
+        -300.0
+      ],
+      "midpoint_xy": [
+        780.0,
+        -290.0
+      ],
+      "start_latlon": [
+        18.51788,
+        73.863142
+      ],
+      "end_latlon": [
+        18.517701,
+        73.865037
+      ],
+      "midpoint_latlon": [
+        18.51779,
+        73.86409
+      ]
+    },
+    "DMA3_P12": {
+      "pipe_id": "DMA3_P12",
+      "dma_id": "DMA-3",
+      "area_id": "DMA-3-A3-West",
+      "start_node": "DMA3_J08",
+      "end_node": "DMA3_J10",
+      "length_m": 410.0,
+      "diameter_m": 0.085,
+      "roughness": 105.0,
+      "material": "PVC",
+      "favad_n1": 1.12,
+      "start_xy": [
+        490.0,
+        -230.0
+      ],
+      "end_xy": [
+        880.0,
+        -300.0
+      ],
+      "midpoint_xy": [
+        685.0,
+        -265.0
+      ],
+      "start_latlon": [
+        18.51833,
+        73.861342
+      ],
+      "end_latlon": [
+        18.517701,
+        73.865037
+      ],
+      "midpoint_latlon": [
+        18.518015,
+        73.86319
+      ]
+    },
+    "DMA3_P13": {
+      "pipe_id": "DMA3_P13",
+      "dma_id": "DMA-3",
+      "area_id": "DMA-3-A4-SouthTail",
+      "start_node": "DMA3_J06",
+      "end_node": "DMA3_J11",
+      "length_m": 210.0,
+      "diameter_m": 0.1,
+      "roughness": 110.0,
+      "material": "PVC",
+      "favad_n1": 1.12,
+      "start_xy": [
+        810.0,
+        -20.0
+      ],
+      "end_xy": [
+        870.0,
+        -140.0
+      ],
+      "midpoint_xy": [
+        840.0,
+        -80.0
+      ],
+      "start_latlon": [
+        18.52022,
+        73.864374
+      ],
+      "end_latlon": [
+        18.51914,
+        73.864942
+      ],
+      "midpoint_latlon": [
+        18.51968,
+        73.864658
+      ]
+    },
+    "DMA3_P14": {
+      "pipe_id": "DMA3_P14",
+      "dma_id": "DMA-3",
+      "area_id": "DMA-3-A4-SouthTail",
+      "start_node": "DMA3_J11",
+      "end_node": "DMA3_J12",
+      "length_m": 220.0,
+      "diameter_m": 0.095,
+      "roughness": 105.0,
+      "material": "PVC",
+      "favad_n1": 1.12,
+      "start_xy": [
+        870.0,
+        -140.0
+      ],
+      "end_xy": [
+        1040.0,
+        -190.0
+      ],
+      "midpoint_xy": [
+        955.0,
+        -165.0
+      ],
+      "start_latlon": [
+        18.51914,
+        73.864942
+      ],
+      "end_latlon": [
+        18.51869,
+        73.866553
+      ],
+      "midpoint_latlon": [
+        18.518915,
+        73.865747
+      ]
+    },
+    "DMA3_P15": {
+      "pipe_id": "DMA3_P15",
+      "dma_id": "DMA-3",
+      "area_id": "DMA-3-A4-SouthTail",
+      "start_node": "DMA3_J12",
+      "end_node": "DMA3_J13",
+      "length_m": 210.0,
+      "diameter_m": 0.085,
+      "roughness": 103.0,
+      "material": "PVC",
+      "favad_n1": 1.12,
+      "start_xy": [
+        1040.0,
+        -190.0
+      ],
+      "end_xy": [
+        1200.0,
+        -230.0
+      ],
+      "midpoint_xy": [
+        1120.0,
+        -210.0
+      ],
+      "start_latlon": [
+        18.51869,
+        73.866553
+      ],
+      "end_latlon": [
+        18.51833,
+        73.868069
+      ],
+      "midpoint_latlon": [
+        18.51851,
+        73.867311
+      ]
+    },
+    "DMA3_P16": {
+      "pipe_id": "DMA3_P16",
+      "dma_id": "DMA-3",
+      "area_id": "DMA-3-A4-SouthTail",
+      "start_node": "DMA3_J09",
+      "end_node": "DMA3_J12",
+      "length_m": 390.0,
+      "diameter_m": 0.08,
+      "roughness": 103.0,
+      "material": "PVC",
+      "favad_n1": 1.12,
+      "start_xy": [
+        680.0,
+        -280.0
+      ],
+      "end_xy": [
+        1040.0,
+        -190.0
+      ],
+      "midpoint_xy": [
+        860.0,
+        -235.0
+      ],
+      "start_latlon": [
+        18.51788,
+        73.863142
+      ],
+      "end_latlon": [
+        18.51869,
+        73.866553
+      ],
+      "midpoint_latlon": [
+        18.518285,
+        73.864847
+      ]
+    }
+  },
+  "node_metadata": {
+    "DMA1_RES": {
+      "node_id": "DMA1_RES",
+      "dma_id": "DMA-1",
+      "node_type": "reservoir",
+      "elevation_m": 10.0,
+      "xy": [
+        -40.0,
+        1250.0
+      ],
+      "latlon": [
+        18.531648,
+        73.856321
+      ],
+      "is_pressure_sensor": false,
+      "is_inlet": false,
+      "is_critical_tail": false,
+      "base_demand_lps": 0.0
+    },
+    "DMA1_INLET": {
+      "node_id": "DMA1_INLET",
+      "dma_id": "DMA-1",
+      "node_type": "inlet",
+      "elevation_m": 10.0,
+      "xy": [
+        40.0,
+        1250.0
+      ],
+      "latlon": [
+        18.531648,
+        73.857079
+      ],
+      "is_pressure_sensor": true,
+      "is_inlet": true,
+      "is_critical_tail": false,
+      "base_demand_lps": 0.0
+    },
+    "DMA1_J01": {
+      "node_id": "DMA1_J01",
+      "dma_id": "DMA-1",
+      "node_type": "junction",
+      "elevation_m": 10.0,
+      "xy": [
+        120.0,
+        1250.0
+      ],
+      "latlon": [
+        18.531648,
+        73.857837
+      ],
+      "is_pressure_sensor": false,
+      "is_inlet": false,
+      "is_critical_tail": false,
+      "base_demand_lps": 0.744
+    },
+    "DMA1_J02": {
+      "node_id": "DMA1_J02",
+      "dma_id": "DMA-1",
+      "node_type": "junction",
+      "elevation_m": 10.6,
+      "xy": [
+        260.0,
+        1430.0
+      ],
+      "latlon": [
+        18.533268,
+        73.859163
+      ],
+      "is_pressure_sensor": false,
+      "is_inlet": false,
+      "is_critical_tail": false,
+      "base_demand_lps": 0.992
+    },
+    "DMA1_J03": {
+      "node_id": "DMA1_J03",
+      "dma_id": "DMA-1",
+      "node_type": "junction",
+      "elevation_m": 11.4,
+      "xy": [
+        460.0,
+        1510.0
+      ],
+      "latlon": [
+        18.533987,
+        73.861058
+      ],
+      "is_pressure_sensor": false,
+      "is_inlet": false,
+      "is_critical_tail": false,
+      "base_demand_lps": 0.992
+    },
+    "DMA1_J04": {
+      "node_id": "DMA1_J04",
+      "dma_id": "DMA-1",
+      "node_type": "junction",
+      "elevation_m": 12.1,
+      "xy": [
+        660.0,
+        1460.0
+      ],
+      "latlon": [
+        18.533538,
+        73.862953
+      ],
+      "is_pressure_sensor": true,
+      "is_inlet": false,
+      "is_critical_tail": false,
+      "base_demand_lps": 1.116
+    },
+    "DMA1_J05": {
+      "node_id": "DMA1_J05",
+      "dma_id": "DMA-1",
+      "node_type": "junction",
+      "elevation_m": 10.5,
+      "xy": [
+        340.0,
+        1260.0
+      ],
+      "latlon": [
+        18.531738,
+        73.859921
+      ],
+      "is_pressure_sensor": false,
+      "is_inlet": false,
+      "is_critical_tail": false,
+      "base_demand_lps": 0.992
+    },
+    "DMA1_J06": {
+      "node_id": "DMA1_J06",
+      "dma_id": "DMA-1",
+      "node_type": "junction",
+      "elevation_m": 11.3,
+      "xy": [
+        560.0,
+        1280.0
+      ],
+      "latlon": [
+        18.531918,
+        73.862005
+      ],
+      "is_pressure_sensor": false,
+      "is_inlet": false,
+      "is_critical_tail": false,
+      "base_demand_lps": 1.116
+    },
+    "DMA1_J07": {
+      "node_id": "DMA1_J07",
+      "dma_id": "DMA-1",
+      "node_type": "junction",
+      "elevation_m": 12.4,
+      "xy": [
+        790.0,
+        1260.0
+      ],
+      "latlon": [
+        18.531738,
+        73.864184
+      ],
+      "is_pressure_sensor": true,
+      "is_inlet": false,
+      "is_critical_tail": false,
+      "base_demand_lps": 1.116
+    },
+    "DMA1_J08": {
+      "node_id": "DMA1_J08",
+      "dma_id": "DMA-1",
+      "node_type": "junction",
+      "elevation_m": 10.8,
+      "xy": [
+        240.0,
+        1070.0
+      ],
+      "latlon": [
+        18.530028,
+        73.858974
+      ],
+      "is_pressure_sensor": false,
+      "is_inlet": false,
+      "is_critical_tail": false,
+      "base_demand_lps": 0.992
+    },
+    "DMA1_J09": {
+      "node_id": "DMA1_J09",
+      "dma_id": "DMA-1",
+      "node_type": "junction",
+      "elevation_m": 11.6,
+      "xy": [
+        430.0,
+        1020.0
+      ],
+      "latlon": [
+        18.529578,
+        73.860774
+      ],
+      "is_pressure_sensor": false,
+      "is_inlet": false,
+      "is_critical_tail": false,
+      "base_demand_lps": 0.992
+    },
+    "DMA1_J10": {
+      "node_id": "DMA1_J10",
+      "dma_id": "DMA-1",
+      "node_type": "junction",
+      "elevation_m": 12.5,
+      "xy": [
+        630.0,
+        1000.0
+      ],
+      "latlon": [
+        18.529398,
+        73.862668
+      ],
+      "is_pressure_sensor": true,
+      "is_inlet": false,
+      "is_critical_tail": false,
+      "base_demand_lps": 0.992
+    },
+    "DMA1_J11": {
+      "node_id": "DMA1_J11",
+      "dma_id": "DMA-1",
+      "node_type": "junction",
+      "elevation_m": 12.2,
+      "xy": [
+        620.0,
+        1160.0
+      ],
+      "latlon": [
+        18.530838,
+        73.862574
+      ],
+      "is_pressure_sensor": false,
+      "is_inlet": false,
+      "is_critical_tail": false,
+      "base_demand_lps": 0.744
+    },
+    "DMA1_J12": {
+      "node_id": "DMA1_J12",
+      "dma_id": "DMA-1",
+      "node_type": "junction",
+      "elevation_m": 13.4,
+      "xy": [
+        790.0,
+        1110.0
+      ],
+      "latlon": [
+        18.530388,
+        73.864184
+      ],
+      "is_pressure_sensor": false,
+      "is_inlet": false,
+      "is_critical_tail": false,
+      "base_demand_lps": 0.868
+    },
+    "DMA1_J13": {
+      "node_id": "DMA1_J13",
+      "dma_id": "DMA-1",
+      "node_type": "junction",
+      "elevation_m": 14.8,
+      "xy": [
+        950.0,
+        1070.0
+      ],
+      "latlon": [
+        18.530028,
+        73.8657
+      ],
+      "is_pressure_sensor": true,
+      "is_inlet": false,
+      "is_critical_tail": true,
+      "base_demand_lps": 0.744
+    },
+    "DMA2_RES": {
+      "node_id": "DMA2_RES",
+      "dma_id": "DMA-2",
+      "node_type": "reservoir",
+      "elevation_m": 10.0,
+      "xy": [
+        1210.0,
+        650.0
+      ],
+      "latlon": [
+        18.526249,
+        73.868163
+      ],
+      "is_pressure_sensor": false,
+      "is_inlet": false,
+      "is_critical_tail": false,
+      "base_demand_lps": 0.0
+    },
+    "DMA2_INLET": {
+      "node_id": "DMA2_INLET",
+      "dma_id": "DMA-2",
+      "node_type": "inlet",
+      "elevation_m": 10.0,
+      "xy": [
+        1290.0,
+        650.0
+      ],
+      "latlon": [
+        18.526249,
+        73.868921
+      ],
+      "is_pressure_sensor": true,
+      "is_inlet": true,
+      "is_critical_tail": false,
+      "base_demand_lps": 0.0
+    },
+    "DMA2_J01": {
+      "node_id": "DMA2_J01",
+      "dma_id": "DMA-2",
+      "node_type": "junction",
+      "elevation_m": 10.0,
+      "xy": [
+        1370.0,
+        650.0
+      ],
+      "latlon": [
+        18.526249,
+        73.869679
+      ],
+      "is_pressure_sensor": false,
+      "is_inlet": false,
+      "is_critical_tail": false,
+      "base_demand_lps": 0.852
+    },
+    "DMA2_J02": {
+      "node_id": "DMA2_J02",
+      "dma_id": "DMA-2",
+      "node_type": "junction",
+      "elevation_m": 10.6,
+      "xy": [
+        1510.0,
+        830.0
+      ],
+      "latlon": [
+        18.527869,
+        73.871005
+      ],
+      "is_pressure_sensor": false,
+      "is_inlet": false,
+      "is_critical_tail": false,
+      "base_demand_lps": 1.136
+    },
+    "DMA2_J03": {
+      "node_id": "DMA2_J03",
+      "dma_id": "DMA-2",
+      "node_type": "junction",
+      "elevation_m": 11.4,
+      "xy": [
+        1710.0,
+        910.0
+      ],
+      "latlon": [
+        18.528588,
+        73.8729
+      ],
+      "is_pressure_sensor": false,
+      "is_inlet": false,
+      "is_critical_tail": false,
+      "base_demand_lps": 1.136
+    },
+    "DMA2_J04": {
+      "node_id": "DMA2_J04",
+      "dma_id": "DMA-2",
+      "node_type": "junction",
+      "elevation_m": 12.1,
+      "xy": [
+        1910.0,
+        860.0
+      ],
+      "latlon": [
+        18.528139,
+        73.874795
+      ],
+      "is_pressure_sensor": true,
+      "is_inlet": false,
+      "is_critical_tail": false,
+      "base_demand_lps": 1.278
+    },
+    "DMA2_J05": {
+      "node_id": "DMA2_J05",
+      "dma_id": "DMA-2",
+      "node_type": "junction",
+      "elevation_m": 10.5,
+      "xy": [
+        1590.0,
+        660.0
+      ],
+      "latlon": [
+        18.526339,
+        73.871763
+      ],
+      "is_pressure_sensor": false,
+      "is_inlet": false,
+      "is_critical_tail": false,
+      "base_demand_lps": 1.136
+    },
+    "DMA2_J06": {
+      "node_id": "DMA2_J06",
+      "dma_id": "DMA-2",
+      "node_type": "junction",
+      "elevation_m": 11.3,
+      "xy": [
+        1810.0,
+        680.0
+      ],
+      "latlon": [
+        18.526519,
+        73.873847
+      ],
+      "is_pressure_sensor": false,
+      "is_inlet": false,
+      "is_critical_tail": false,
+      "base_demand_lps": 1.278
+    },
+    "DMA2_J07": {
+      "node_id": "DMA2_J07",
+      "dma_id": "DMA-2",
+      "node_type": "junction",
+      "elevation_m": 12.4,
+      "xy": [
+        2040.0,
+        660.0
+      ],
+      "latlon": [
+        18.526339,
+        73.876026
+      ],
+      "is_pressure_sensor": true,
+      "is_inlet": false,
+      "is_critical_tail": false,
+      "base_demand_lps": 1.278
+    },
+    "DMA2_J08": {
+      "node_id": "DMA2_J08",
+      "dma_id": "DMA-2",
+      "node_type": "junction",
+      "elevation_m": 10.8,
+      "xy": [
+        1490.0,
+        470.0
+      ],
+      "latlon": [
+        18.524629,
+        73.870816
+      ],
+      "is_pressure_sensor": false,
+      "is_inlet": false,
+      "is_critical_tail": false,
+      "base_demand_lps": 1.136
+    },
+    "DMA2_J09": {
+      "node_id": "DMA2_J09",
+      "dma_id": "DMA-2",
+      "node_type": "junction",
+      "elevation_m": 11.6,
+      "xy": [
+        1680.0,
+        420.0
+      ],
+      "latlon": [
+        18.524179,
+        73.872616
+      ],
+      "is_pressure_sensor": false,
+      "is_inlet": false,
+      "is_critical_tail": false,
+      "base_demand_lps": 1.136
+    },
+    "DMA2_J10": {
+      "node_id": "DMA2_J10",
+      "dma_id": "DMA-2",
+      "node_type": "junction",
+      "elevation_m": 12.5,
+      "xy": [
+        1880.0,
+        400.0
+      ],
+      "latlon": [
+        18.523999,
+        73.874511
+      ],
+      "is_pressure_sensor": true,
+      "is_inlet": false,
+      "is_critical_tail": false,
+      "base_demand_lps": 1.136
+    },
+    "DMA2_J11": {
+      "node_id": "DMA2_J11",
+      "dma_id": "DMA-2",
+      "node_type": "junction",
+      "elevation_m": 12.2,
+      "xy": [
+        1870.0,
+        560.0
+      ],
+      "latlon": [
+        18.525439,
+        73.874416
+      ],
+      "is_pressure_sensor": false,
+      "is_inlet": false,
+      "is_critical_tail": false,
+      "base_demand_lps": 0.852
+    },
+    "DMA2_J12": {
+      "node_id": "DMA2_J12",
+      "dma_id": "DMA-2",
+      "node_type": "junction",
+      "elevation_m": 13.4,
+      "xy": [
+        2040.0,
+        510.0
+      ],
+      "latlon": [
+        18.524989,
+        73.876026
+      ],
+      "is_pressure_sensor": false,
+      "is_inlet": false,
+      "is_critical_tail": false,
+      "base_demand_lps": 0.994
+    },
+    "DMA2_J13": {
+      "node_id": "DMA2_J13",
+      "dma_id": "DMA-2",
+      "node_type": "junction",
+      "elevation_m": 14.8,
+      "xy": [
+        2200.0,
+        470.0
+      ],
+      "latlon": [
+        18.524629,
+        73.877542
+      ],
+      "is_pressure_sensor": true,
+      "is_inlet": false,
+      "is_critical_tail": true,
+      "base_demand_lps": 0.852
+    },
+    "DMA3_RES": {
+      "node_id": "DMA3_RES",
+      "dma_id": "DMA-3",
+      "node_type": "reservoir",
+      "elevation_m": 10.0,
+      "xy": [
+        210.0,
+        -50.0
+      ],
+      "latlon": [
+        18.51995,
+        73.858689
+      ],
+      "is_pressure_sensor": false,
+      "is_inlet": false,
+      "is_critical_tail": false,
+      "base_demand_lps": 0.0
+    },
+    "DMA3_INLET": {
+      "node_id": "DMA3_INLET",
+      "dma_id": "DMA-3",
+      "node_type": "inlet",
+      "elevation_m": 10.0,
+      "xy": [
+        290.0,
+        -50.0
+      ],
+      "latlon": [
+        18.51995,
+        73.859447
+      ],
+      "is_pressure_sensor": true,
+      "is_inlet": true,
+      "is_critical_tail": false,
+      "base_demand_lps": 0.0
+    },
+    "DMA3_J01": {
+      "node_id": "DMA3_J01",
+      "dma_id": "DMA-3",
+      "node_type": "junction",
+      "elevation_m": 10.0,
+      "xy": [
+        370.0,
+        -50.0
+      ],
+      "latlon": [
+        18.51995,
+        73.860205
+      ],
+      "is_pressure_sensor": false,
+      "is_inlet": false,
+      "is_critical_tail": false,
+      "base_demand_lps": 0.666
+    },
+    "DMA3_J02": {
+      "node_id": "DMA3_J02",
+      "dma_id": "DMA-3",
+      "node_type": "junction",
+      "elevation_m": 10.6,
+      "xy": [
+        510.0,
+        130.0
+      ],
+      "latlon": [
+        18.52157,
+        73.861532
+      ],
+      "is_pressure_sensor": false,
+      "is_inlet": false,
+      "is_critical_tail": false,
+      "base_demand_lps": 0.888
+    },
+    "DMA3_J03": {
+      "node_id": "DMA3_J03",
+      "dma_id": "DMA-3",
+      "node_type": "junction",
+      "elevation_m": 11.4,
+      "xy": [
+        710.0,
+        210.0
+      ],
+      "latlon": [
+        18.52229,
+        73.863426
+      ],
+      "is_pressure_sensor": false,
+      "is_inlet": false,
+      "is_critical_tail": false,
+      "base_demand_lps": 0.888
+    },
+    "DMA3_J04": {
+      "node_id": "DMA3_J04",
+      "dma_id": "DMA-3",
+      "node_type": "junction",
+      "elevation_m": 12.1,
+      "xy": [
+        910.0,
+        160.0
+      ],
+      "latlon": [
+        18.52184,
+        73.865321
+      ],
+      "is_pressure_sensor": true,
+      "is_inlet": false,
+      "is_critical_tail": false,
+      "base_demand_lps": 0.999
+    },
+    "DMA3_J05": {
+      "node_id": "DMA3_J05",
+      "dma_id": "DMA-3",
+      "node_type": "junction",
+      "elevation_m": 10.5,
+      "xy": [
+        590.0,
+        -40.0
+      ],
+      "latlon": [
+        18.52004,
+        73.86229
+      ],
+      "is_pressure_sensor": false,
+      "is_inlet": false,
+      "is_critical_tail": false,
+      "base_demand_lps": 0.888
+    },
+    "DMA3_J06": {
+      "node_id": "DMA3_J06",
+      "dma_id": "DMA-3",
+      "node_type": "junction",
+      "elevation_m": 11.3,
+      "xy": [
+        810.0,
+        -20.0
+      ],
+      "latlon": [
+        18.52022,
+        73.864374
+      ],
+      "is_pressure_sensor": false,
+      "is_inlet": false,
+      "is_critical_tail": false,
+      "base_demand_lps": 0.999
+    },
+    "DMA3_J07": {
+      "node_id": "DMA3_J07",
+      "dma_id": "DMA-3",
+      "node_type": "junction",
+      "elevation_m": 12.4,
+      "xy": [
+        1040.0,
+        -40.0
+      ],
+      "latlon": [
+        18.52004,
+        73.866553
+      ],
+      "is_pressure_sensor": true,
+      "is_inlet": false,
+      "is_critical_tail": false,
+      "base_demand_lps": 0.999
+    },
+    "DMA3_J08": {
+      "node_id": "DMA3_J08",
+      "dma_id": "DMA-3",
+      "node_type": "junction",
+      "elevation_m": 10.8,
+      "xy": [
+        490.0,
+        -230.0
+      ],
+      "latlon": [
+        18.51833,
+        73.861342
+      ],
+      "is_pressure_sensor": false,
+      "is_inlet": false,
+      "is_critical_tail": false,
+      "base_demand_lps": 0.888
+    },
+    "DMA3_J09": {
+      "node_id": "DMA3_J09",
+      "dma_id": "DMA-3",
+      "node_type": "junction",
+      "elevation_m": 11.6,
+      "xy": [
+        680.0,
+        -280.0
+      ],
+      "latlon": [
+        18.51788,
+        73.863142
+      ],
+      "is_pressure_sensor": false,
+      "is_inlet": false,
+      "is_critical_tail": false,
+      "base_demand_lps": 0.888
+    },
+    "DMA3_J10": {
+      "node_id": "DMA3_J10",
+      "dma_id": "DMA-3",
+      "node_type": "junction",
+      "elevation_m": 12.5,
+      "xy": [
+        880.0,
+        -300.0
+      ],
+      "latlon": [
+        18.517701,
+        73.865037
+      ],
+      "is_pressure_sensor": true,
+      "is_inlet": false,
+      "is_critical_tail": false,
+      "base_demand_lps": 0.888
+    },
+    "DMA3_J11": {
+      "node_id": "DMA3_J11",
+      "dma_id": "DMA-3",
+      "node_type": "junction",
+      "elevation_m": 12.2,
+      "xy": [
+        870.0,
+        -140.0
+      ],
+      "latlon": [
+        18.51914,
+        73.864942
+      ],
+      "is_pressure_sensor": false,
+      "is_inlet": false,
+      "is_critical_tail": false,
+      "base_demand_lps": 0.666
+    },
+    "DMA3_J12": {
+      "node_id": "DMA3_J12",
+      "dma_id": "DMA-3",
+      "node_type": "junction",
+      "elevation_m": 13.4,
+      "xy": [
+        1040.0,
+        -190.0
+      ],
+      "latlon": [
+        18.51869,
+        73.866553
+      ],
+      "is_pressure_sensor": false,
+      "is_inlet": false,
+      "is_critical_tail": false,
+      "base_demand_lps": 0.777
+    },
+    "DMA3_J13": {
+      "node_id": "DMA3_J13",
+      "dma_id": "DMA-3",
+      "node_type": "junction",
+      "elevation_m": 14.8,
+      "xy": [
+        1200.0,
+        -230.0
+      ],
+      "latlon": [
+        18.51833,
+        73.868069
+      ],
+      "is_pressure_sensor": true,
+      "is_inlet": false,
+      "is_critical_tail": true,
+      "base_demand_lps": 0.666
+    }
+  },
+  "sensitivity_meta": {
+    "DMA-1": {
+      "dma_id": "DMA-1",
+      "sensor_node_ids": [
+        "DMA1_J04",
+        "DMA1_J07",
+        "DMA1_J10",
+        "DMA1_J13"
+      ],
+      "candidate_pipe_ids": [
+        "DMA1_P01",
+        "DMA1_P02",
+        "DMA1_P03",
+        "DMA1_P04",
+        "DMA1_P05",
+        "DMA1_P06",
+        "DMA1_P07",
+        "DMA1_P08",
+        "DMA1_P09",
+        "DMA1_P10",
+        "DMA1_P11",
+        "DMA1_P12",
+        "DMA1_P13",
+        "DMA1_P14",
+        "DMA1_P15",
+        "DMA1_P16"
+      ],
+      "pipe_to_area": {
+        "DMA1_P01": "DMA-1-A1-North",
+        "DMA1_P02": "DMA-1-A1-North",
+        "DMA1_P03": "DMA-1-A1-North",
+        "DMA1_P04": "DMA-1-A1-North",
+        "DMA1_P05": "DMA-1-A2-East",
+        "DMA1_P06": "DMA-1-A2-East",
+        "DMA1_P07": "DMA-1-A2-East",
+        "DMA1_P08": "DMA-1-A2-East",
+        "DMA1_P09": "DMA-1-A3-West",
+        "DMA1_P10": "DMA-1-A3-West",
+        "DMA1_P11": "DMA-1-A3-West",
+        "DMA1_P12": "DMA-1-A3-West",
+        "DMA1_P13": "DMA-1-A4-SouthTail",
+        "DMA1_P14": "DMA-1-A4-SouthTail",
+        "DMA1_P15": "DMA-1-A4-SouthTail",
+        "DMA1_P16": "DMA-1-A4-SouthTail"
+      }
+    },
+    "DMA-2": {
+      "dma_id": "DMA-2",
+      "sensor_node_ids": [
+        "DMA2_J04",
+        "DMA2_J07",
+        "DMA2_J10",
+        "DMA2_J13"
+      ],
+      "candidate_pipe_ids": [
+        "DMA2_P01",
+        "DMA2_P02",
+        "DMA2_P03",
+        "DMA2_P04",
+        "DMA2_P05",
+        "DMA2_P06",
+        "DMA2_P07",
+        "DMA2_P08",
+        "DMA2_P09",
+        "DMA2_P10",
+        "DMA2_P11",
+        "DMA2_P12",
+        "DMA2_P13",
+        "DMA2_P14",
+        "DMA2_P15",
+        "DMA2_P16"
+      ],
+      "pipe_to_area": {
+        "DMA2_P01": "DMA-2-A1-North",
+        "DMA2_P02": "DMA-2-A1-North",
+        "DMA2_P03": "DMA-2-A1-North",
+        "DMA2_P04": "DMA-2-A1-North",
+        "DMA2_P05": "DMA-2-A2-East",
+        "DMA2_P06": "DMA-2-A2-East",
+        "DMA2_P07": "DMA-2-A2-East",
+        "DMA2_P08": "DMA-2-A2-East",
+        "DMA2_P09": "DMA-2-A3-West",
+        "DMA2_P10": "DMA-2-A3-West",
+        "DMA2_P11": "DMA-2-A3-West",
+        "DMA2_P12": "DMA-2-A3-West",
+        "DMA2_P13": "DMA-2-A4-SouthTail",
+        "DMA2_P14": "DMA-2-A4-SouthTail",
+        "DMA2_P15": "DMA-2-A4-SouthTail",
+        "DMA2_P16": "DMA-2-A4-SouthTail"
+      }
+    },
+    "DMA-3": {
+      "dma_id": "DMA-3",
+      "sensor_node_ids": [
+        "DMA3_J04",
+        "DMA3_J07",
+        "DMA3_J10",
+        "DMA3_J13"
+      ],
+      "candidate_pipe_ids": [
+        "DMA3_P01",
+        "DMA3_P02",
+        "DMA3_P03",
+        "DMA3_P04",
+        "DMA3_P05",
+        "DMA3_P06",
+        "DMA3_P07",
+        "DMA3_P08",
+        "DMA3_P09",
+        "DMA3_P10",
+        "DMA3_P11",
+        "DMA3_P12",
+        "DMA3_P13",
+        "DMA3_P14",
+        "DMA3_P15",
+        "DMA3_P16"
+      ],
+      "pipe_to_area": {
+        "DMA3_P01": "DMA-3-A1-North",
+        "DMA3_P02": "DMA-3-A1-North",
+        "DMA3_P03": "DMA-3-A1-North",
+        "DMA3_P04": "DMA-3-A1-North",
+        "DMA3_P05": "DMA-3-A2-East",
+        "DMA3_P06": "DMA-3-A2-East",
+        "DMA3_P07": "DMA-3-A2-East",
+        "DMA3_P08": "DMA-3-A2-East",
+        "DMA3_P09": "DMA-3-A3-West",
+        "DMA3_P10": "DMA-3-A3-West",
+        "DMA3_P11": "DMA-3-A3-West",
+        "DMA3_P12": "DMA-3-A3-West",
+        "DMA3_P13": "DMA-3-A4-SouthTail",
+        "DMA3_P14": "DMA-3-A4-SouthTail",
+        "DMA3_P15": "DMA-3-A4-SouthTail",
+        "DMA3_P16": "DMA-3-A4-SouthTail"
+      }
+    }
+  },
+  "metadata": {
+    "schema_version": "1.0",
+    "source": "wntr_epanet_2_2_pdd",
+    "seed": 42,
+    "num_days": 21,
+    "step_minutes": 5,
+    "num_dmas": 3,
+    "num_demand_junctions": 39,
+    "num_pressure_sensors": 12,
+    "sparse_sensor_ratio": 0.3077,
+    "split_days": {
+      "train": [
+        1,
+        12
+      ],
+      "val": [
+        13,
+        16
+      ],
+      "test": [
+        17,
+        21
+      ]
+    },
+    "base_flow_noise_pct": 0.01,
+    "base_pressure_noise_m": 0.07,
+    "nx_graphs_summary": {
+      "DMA-1": {
+        "num_nodes": 15,
+        "num_edges": 18,
+        "num_loops": 4,
+        "diameter_hops": 6
+      },
+      "DMA-2": {
+        "num_nodes": 15,
+        "num_edges": 18,
+        "num_loops": 4,
+        "diameter_hops": 6
+      },
+      "DMA-3": {
+        "num_nodes": 15,
+        "num_edges": 18,
+        "num_loops": 4,
+        "diameter_hops": 6
+      }
+    }
+  }
+}

@@ -1,0 +1,29 @@
+# Python environments & caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+
+# Frontend / Node
+node_modules/
+dist/
+build/
+
+# Secrets & OS
+.env
+.env.*
+.DS_Store
+Thumbs.db
+
+# Databases & temporary simulator artifacts
+*.db
+*.sqlite3
+*.rpt
+*.bin
+*.out
+temp*.inp
