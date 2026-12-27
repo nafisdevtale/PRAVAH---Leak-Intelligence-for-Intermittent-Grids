@@ -13,9 +13,11 @@ from __future__ import annotations
 import asyncio
 from contextlib import asynccontextmanager
 import json
+import os
+import threading
 from typing import Any
 
-from fastapi import Depends, FastAPI, HTTPException, Query, WebSocket, WebSocketDisconnect
+from fastapi import Depends, FastAPI, HTTPException, Query, Request, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 from sqlalchemy import asc, select
@@ -33,12 +35,29 @@ from backend.models import (
 from backend.seed import get_table_counts, seed_database
 
 
+_seed_lock = threading.Lock()
+_seeded_engine_ids: set[int] = set()
+
+
+def ensure_seeded() -> None:
+    """Create tables and seed idempotently once per active DB engine (serverless-safe)."""
+    active_engine = engine
+    eng_id = id(active_engine)
+    if eng_id in _seeded_engine_ids:
+        return
+    with _seed_lock:
+        if eng_id in _seeded_engine_ids:
+            return
+        init_db(active_engine)
+        with SessionLocal() as db:
+            seed_database(db, force=False)
+        _seeded_engine_ids.add(eng_id)
+
+
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     """Initialize 6 relational tables and seed from real WNTR artifacts if empty."""
-    init_db()
-    with SessionLocal() as db:
-        seed_database(db, force=False)
+    ensure_seeded()
     yield
 
 
@@ -51,6 +70,14 @@ app = FastAPI(
     ),
     lifespan=lifespan,
 )
+
+
+@app.middleware("http")
+async def lazy_seed_middleware(request: Request, call_next):
+    """Guarantee DB tables are created & seeded on serverless cold starts even without lifespan."""
+    if request.url.path.startswith("/api/"):
+        ensure_seeded()
+    return await call_next(request)
 
 app.add_middleware(
     CORSMiddleware,
@@ -121,11 +148,19 @@ def get_health(db: Session = Depends(get_db)) -> dict[str, Any]:
     counts = get_table_counts(db)
     run = db.scalar(select(BenchmarkRun).order_by(BenchmarkRun.id.desc()))
     dialect = engine.dialect.name
+    is_pg = "postgres" in dialect
+    db_file = None if is_pg else str(engine.url.database)
     return {
         "status": "ok",
         "service": "pravah-api",
+        "runtime_env": "vercel" if os.getenv("VERCEL") else "local",
         "db_dialect": dialect,
-        "database_mode": "postgresql" if "postgres" in dialect else "sqlite_local",
+        "database_mode": (
+            "postgresql"
+            if is_pg
+            else ("sqlite_vercel_tmp" if db_file and "/tmp/" in db_file else "sqlite_local")
+        ),
+        "sqlite_path": db_file,
         "table_counts": counts,
         "tables_verified": len(counts) == 6 and all(v > 0 for v in counts.values()),
         "model_status": {

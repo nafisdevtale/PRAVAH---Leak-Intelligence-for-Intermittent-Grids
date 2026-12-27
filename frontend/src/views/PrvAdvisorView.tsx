@@ -31,20 +31,23 @@ export function PrvAdvisorView({ bundle, apiBaseUrl }: PrvAdvisorViewProps) {
     )
   )
 
-  // Synchronize live API FAVAD simulation if connected to FastAPI
+  // Synchronize live API FAVAD simulation (including same-origin "" on Vercel) with 120ms debounce
   useEffect(() => {
-    if (!apiBaseUrl) return
+    if (apiBaseUrl === null) return
     let cancelled = false
-    for (const rec of recs) {
-      const target = setpoints[rec.dma_id] ?? rec.recommended_prv_setpoint_m
-      simulatePrvSetpoint(apiBaseUrl, rec, target, 12.0).then((res) => {
-        if (!cancelled) {
-          setSims((prev) => ({ ...prev, [rec.dma_id]: res }))
-        }
-      })
-    }
+    const timer = window.setTimeout(() => {
+      for (const rec of recs) {
+        const target = setpoints[rec.dma_id] ?? rec.recommended_prv_setpoint_m
+        simulatePrvSetpoint(apiBaseUrl, rec, target, 12.0).then((res) => {
+          if (!cancelled) {
+            setSims((prev) => ({ ...prev, [rec.dma_id]: res }))
+          }
+        })
+      }
+    }, 120)
     return () => {
       cancelled = true
+      window.clearTimeout(timer)
     }
   }, [apiBaseUrl, recs, setpoints])
 

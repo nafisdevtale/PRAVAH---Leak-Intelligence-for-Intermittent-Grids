@@ -62,9 +62,11 @@ Strict chronological protocol with zero future leakage:
 
 ### 1. Python Environment Setup (Python 3.12 recommended)
 
+Root [requirements.txt](requirements.txt) is intentionally kept lean (`fastapi`, `pydantic`, `sqlalchemy`, `psycopg2-binary`) so Vercel's Python serverless bundle stays tiny and cold-starts fast. For local development, WNTR simulation, ML training, and testing, install [requirements-ml.txt](requirements-ml.txt):
+
 ```bash
 python3.12 -m venv ".venv"
-".venv/bin/python" -m pip install -r "requirements.txt"
+".venv/bin/python" -m pip install -r "requirements-ml.txt"
 ```
 
 ### 2. Run Full 21-Day WNTR Simulation & SC-3 Benchmarks
@@ -76,9 +78,9 @@ python3.12 -m venv ".venv"
 
 This generates [artifacts/benchmark_report.json](artifacts/benchmark_report.json) and [artifacts/demo_bundle.json](artifacts/demo_bundle.json) and auto-syncs snapshots into `frontend/public/data/`.
 
-### 3. Run FastAPI Backend (6 Normalized SQLAlchemy Tables)
+### 3. Run FastAPI Backend Locally (6 Normalized SQLAlchemy Tables)
 
-Uses PostgreSQL/Supabase if `DATABASE_URL` is set, or automatically falls back to local SQLite (`pravah.db`) and seeds all 6 tables (`dma_zones`, `pipe_segments`, `telemetry_readings`, `leak_incidents`, `inspection_queue`, `benchmark_runs`) on startup:
+Uses PostgreSQL/Supabase if `DATABASE_URL` is set, or automatically falls back to local SQLite (`./pravah.db`) and seeds all 6 tables (`dma_zones`, `pipe_segments`, `telemetry_readings`, `leak_incidents`, `inspection_queue`, `benchmark_runs`) on startup:
 
 ```bash
 ".venv/bin/python" -m uvicorn backend.main:app --reload --port 8000
@@ -94,11 +96,7 @@ npm install
 npm run dev
 ```
 
-To point the frontend at your local FastAPI server instead of the verified WNTR static snapshot, create `frontend/.env.local` with:
-
-```env
-VITE_API_URL=http://127.0.0.1:8000
-```
+`frontend/vite.config.ts` proxies `/api` directly to `http://127.0.0.1:8000` in local dev, and falls back cleanly to `/data/demo_bundle.json` if the local backend is stopped.
 
 ### 5. Run Complete Automated Test Suite (Pipeline + FastAPI API)
 
@@ -108,11 +106,16 @@ VITE_API_URL=http://127.0.0.1:8000
 
 ---
 
-## Vercel Deployment
+## Single-Project Full-Stack Vercel Deployment
 
-The root [vercel.json](vercel.json) is pre-configured to install and build `frontend/` into `frontend/dist` with SPA rewrites that preserve `/data/*.json`.
-- **Zero-backend instant demo**: Deploy directly on Vercel with no env vars required — the dual-mode client loads the verified WNTR snapshots from `/data/demo_bundle.json` (`VERIFIED WNTR SNAPSHOT` badge) and executes identical FAVAD PRV what-if math client-side with zero cold-start latency.
-- **Full-stack live mode**: Optionally set `VITE_API_URL` in Vercel environment variables pointing to your hosted FastAPI instance; if the backend responds within 2.5 s, the dashboard switches automatically to `LIVE API`.
+Both the **React/Vite operator dashboard** and the **FastAPI + SQLAlchemy backend** deploy together in **one single Vercel project** via [api/index.py](api/index.py) and [vercel.json](vercel.json):
+- **Live Same-Origin Routes**:
+  - `/` — React + Leaflet + Recharts Operator Dashboard (calls same-origin `/api/v1/*` with zero CORS errors and automatic 3.5 s fallback to `/data/demo_bundle.json`)
+  - `/api/v1/*` — Live FastAPI REST API (`health`, `overview`, `topology`, `cycles/{dma_id}`, `inspection-queue`, `prv-advisor`, `prv-advisor/simulate`, `sensitivity`, `telemetry`)
+  - `/docs`, `/redoc`, `/openapi.json` — Live Interactive Swagger UI & OpenAPI Schema
+- **Zero-Config Database or Supabase PostgreSQL**:
+  - With **zero env vars**, Vercel runs automatically against writable ephemeral SQLite at `/tmp/pravah.db` and lazily seeds all 6 tables from bundled `artifacts/*.json` on cold start.
+  - To enable persistent cloud storage, add `DATABASE_URL` (e.g., Supabase PostgreSQL connection string — `postgres://` and `postgresql://` URIs are normalized automatically with `pool_pre_ping=True`) in Vercel Project Settings → Environment Variables.
 
 ---
 

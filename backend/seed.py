@@ -20,25 +20,40 @@ from backend.models import (
 )
 
 DEFAULT_ARTIFACTS_DIR = REPO_ROOT / "artifacts"
+FALLBACK_FRONTEND_DATA_DIR = REPO_ROOT / "frontend" / "public" / "data"
 
 
-def load_artifact_pair(artifacts_dir: Path = DEFAULT_ARTIFACTS_DIR) -> tuple[dict[str, Any], dict[str, Any]]:
+def resolve_artifacts_dir(artifacts_dir: Path | None = None) -> Path:
+    """Resolve directory containing benchmark_report.json and demo_bundle.json."""
+    candidates: list[Path] = []
+    if artifacts_dir is not None:
+        candidates.append(Path(artifacts_dir))
+    candidates.extend([DEFAULT_ARTIFACTS_DIR, FALLBACK_FRONTEND_DATA_DIR])
+
+    for cand in candidates:
+        if (cand / "benchmark_report.json").exists() and (cand / "demo_bundle.json").exists():
+            return cand
+
+    checked = ", ".join(str(c) for c in candidates)
+    raise FileNotFoundError(
+        f"Missing computed artifacts (checked: {checked}). "
+        'Run `".venv/bin/python" -m benchmarks.train_and_evaluate` first.'
+    )
+
+
+def load_artifact_pair(
+    artifacts_dir: Path | None = None,
+) -> tuple[dict[str, Any], dict[str, Any]]:
     """Read real computed benchmark_report.json and demo_bundle.json from disk."""
-    report_path = artifacts_dir / "benchmark_report.json"
-    bundle_path = artifacts_dir / "demo_bundle.json"
-    if not report_path.exists() or not bundle_path.exists():
-        raise FileNotFoundError(
-            f"Missing computed artifacts in {artifacts_dir}. "
-            'Run `".venv/bin/python" -m benchmarks.train_and_evaluate` first.'
-        )
-    report = json.loads(report_path.read_text(encoding="utf-8"))
-    bundle = json.loads(bundle_path.read_text(encoding="utf-8"))
+    resolved_dir = resolve_artifacts_dir(artifacts_dir)
+    report = json.loads((resolved_dir / "benchmark_report.json").read_text(encoding="utf-8"))
+    bundle = json.loads((resolved_dir / "demo_bundle.json").read_text(encoding="utf-8"))
     return report, bundle
 
 
 def seed_database(
     db: Session,
-    artifacts_dir: Path = DEFAULT_ARTIFACTS_DIR,
+    artifacts_dir: Path | None = None,
     force: bool = False,
 ) -> dict[str, int]:
     """Populate all 6 relational tables from real WNTR artifacts if empty (or force=True)."""

@@ -1,7 +1,12 @@
 """SQLAlchemy 2.0 database engine and session management for PRAVAH.
 
-Supports PostgreSQL / Supabase via the `DATABASE_URL` environment variable,
-with automatic zero-configuration fallback to local SQLite (`pravah.db`).
+Connection priority:
+  1. `DATABASE_URL` environment variable (PostgreSQL / Supabase) with
+     `postgres://` normalization and `pool_pre_ping=True`.
+  2. When running on Vercel (`VERCEL` env var set), uses writable ephemeral
+     SQLite at `sqlite:////tmp/pravah.db`.
+  3. Locally without `DATABASE_URL`, uses zero-config SQLite at
+     `sqlite:///./pravah.db`.
 """
 
 from __future__ import annotations
@@ -14,7 +19,6 @@ from sqlalchemy import Engine, create_engine
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-DEFAULT_SQLITE_PATH = REPO_ROOT / "pravah.db"
 
 
 class Base(DeclarativeBase):
@@ -22,16 +26,19 @@ class Base(DeclarativeBase):
 
 
 def resolve_database_url(database_url: str | None = None) -> str:
-    """Resolve DATABASE_URL from argument/env or fall back cleanly to local SQLite."""
-    raw = database_url or os.getenv("DATABASE_URL", "").strip()
-    if not raw:
-        return f"sqlite:///{DEFAULT_SQLITE_PATH}"
-    # Normalize Heroku/Supabase-style postgres:// URIs for SQLAlchemy 2.0
-    if raw.startswith("postgres://"):
-        return raw.replace("postgres://", "postgresql+psycopg2://", 1)
-    if raw.startswith("postgresql://") and "+psycopg2" not in raw:
-        return raw.replace("postgresql://", "postgresql+psycopg2://", 1)
-    return raw
+    """Resolve DATABASE_URL from argument/env, Vercel /tmp SQLite, or local SQLite."""
+    raw = (database_url if database_url is not None else os.getenv("DATABASE_URL", "")).strip()
+    if raw:
+        # Normalize legacy/Supabase postgres:// URIs for SQLAlchemy 2.0
+        if raw.startswith("postgres://"):
+            return raw.replace("postgres://", "postgresql+psycopg2://", 1)
+        if raw.startswith("postgresql://") and "+psycopg2" not in raw:
+            return raw.replace("postgresql://", "postgresql+psycopg2://", 1)
+        return raw
+
+    if os.getenv("VERCEL"):
+        return "sqlite:////tmp/pravah.db"
+    return "sqlite:///./pravah.db"
 
 
 def create_pravah_engine(database_url: str | None = None) -> Engine:
@@ -47,7 +54,7 @@ def create_pravah_engine(database_url: str | None = None) -> Engine:
         url,
         pool_pre_ping=True,
         pool_size=5,
-        max_overflow=10,
+        max_overflow=5,
         future=True,
     )
 

@@ -1,11 +1,20 @@
 /**
- * Vercel-Proof Dual-Mode API Client for PRAVAH.
+ * Vercel-Proof Same-Origin Dual-Mode API Client for PRAVAH.
  *
- * - If VITE_API_URL is configured and responds to `/api/v1/health` within 2.5s,
- *   queries the live FastAPI + SQLAlchemy backend (`LIVE API` mode).
- * - Otherwise seamlessly loads the real WNTR computed snapshots bundled at
- *   `/data/demo_bundle.json` and `/data/benchmark_report.json` (`VERIFIED WNTR SNAPSHOT` mode)
- *   and runs identical client-side FAVAD PRV & stress-test calculations with zero cold-start latency.
+ * URL resolution:
+ *   - If VITE_API_URL is set, calls that explicit API origin.
+ *   - Otherwise uses same-origin `""`:
+ *       * In production (Vercel single-project deployment): hits `/api/v1/*` directly
+ *         on the deployed domain with zero CORS issues.
+ *       * In local dev (`npm run dev`): Vite proxies `/api` to `http://127.0.0.1:8000`.
+ *
+ * Resilience guarantee:
+ *   - Probes `/api/v1/health` with a 3.5 s timeout.
+ *   - If live FastAPI responds (`LIVE API` mode), serves live REST data and calls
+ *     `POST /api/v1/prv-advisor/simulate` on slider updates.
+ *   - If the backend is unavailable or times out, falls back seamlessly to the verified
+ *     WNTR snapshots bundled at `/data/demo_bundle.json` and `/data/benchmark_report.json`
+ *     (`VERIFIED WNTR SNAPSHOT` mode) so the UI never breaks.
  */
 
 import type {
@@ -16,12 +25,15 @@ import type {
   SensitivityRow,
 } from '../types/pravah'
 
-const API_TIMEOUT_MS = 2500
+const API_TIMEOUT_MS = 3500
 
-function getConfiguredApiBase(): string | null {
+function getConfiguredApiBase(): string {
   const raw = (import.meta.env.VITE_API_URL as string | undefined)?.trim()
-  if (!raw) return null
-  return raw.replace(/\/+$/, '')
+  if (raw) {
+    return raw.replace(/\/+$/, '')
+  }
+  // Same-origin in production (Vercel) and in local dev (via Vite /api proxy -> 127.0.0.1:8000)
+  return ''
 }
 
 async function fetchJsonWithTimeout<T>(url: string, init?: RequestInit): Promise<T> {
@@ -41,65 +53,63 @@ async function fetchJsonWithTimeout<T>(url: string, init?: RequestInit): Promise
 export async function bootstrapPravahData(): Promise<AppBootstrapData> {
   const apiBase = getConfiguredApiBase()
 
-  // Always load the verified static snapshot as baseline / guaranteed fallback
+  // Always load verified static snapshot in parallel as guaranteed zero-downtime fallback
   const snapshotPromise = fetch('/data/demo_bundle.json').then((r) => {
     if (!r.ok) throw new Error('Unable to load /data/demo_bundle.json')
     return r.json() as Promise<DemoBundle>
   })
 
-  if (apiBase) {
-    try {
-      const health = await fetchJsonWithTimeout<{
-        status: string
-        db_dialect: string
-        tables_verified: boolean
-      }>(`${apiBase}/api/v1/health`)
+  try {
+    const health = await fetchJsonWithTimeout<{
+      status: string
+      db_dialect: string
+      tables_verified: boolean
+    }>(`${apiBase}/api/v1/health`)
 
-      if (health.status === 'ok') {
-        const [overview, topology, queue, prv, sensitivity, snapshot] = await Promise.all([
-          fetchJsonWithTimeout<Record<string, unknown>>(`${apiBase}/api/v1/overview`),
-          fetchJsonWithTimeout<Record<string, unknown>>(`${apiBase}/api/v1/topology`),
-          fetchJsonWithTimeout<{ items: DemoBundle['ranked_inspection_list'] }>(
-            `${apiBase}/api/v1/inspection-queue`
-          ),
-          fetchJsonWithTimeout<{ recommendations: DemoBundle['prv_recommendations'] }>(
-            `${apiBase}/api/v1/prv-advisor`
-          ),
-          fetchJsonWithTimeout<DemoBundle['noise_dropout_sensitivity']>(
-            `${apiBase}/api/v1/sensitivity`
-          ),
-          snapshotPromise,
-        ])
+    if (health.status === 'ok') {
+      const [overview, topology, queue, prv, sensitivity, snapshot] = await Promise.all([
+        fetchJsonWithTimeout<Record<string, unknown>>(`${apiBase}/api/v1/overview`),
+        fetchJsonWithTimeout<Record<string, unknown>>(`${apiBase}/api/v1/topology`),
+        fetchJsonWithTimeout<{ items: DemoBundle['ranked_inspection_list'] }>(
+          `${apiBase}/api/v1/inspection-queue`
+        ),
+        fetchJsonWithTimeout<{ recommendations: DemoBundle['prv_recommendations'] }>(
+          `${apiBase}/api/v1/prv-advisor`
+        ),
+        fetchJsonWithTimeout<DemoBundle['noise_dropout_sensitivity']>(
+          `${apiBase}/api/v1/sensitivity`
+        ),
+        snapshotPromise,
+      ])
 
-        const liveBundle: DemoBundle = {
-          ...snapshot,
-          dataset_summary:
-            (overview.dataset_summary as DemoBundle['dataset_summary']) ??
-            snapshot.dataset_summary,
-          benchmark_comparison:
-            (overview.benchmark_comparison as DemoBundle['benchmark_comparison']) ??
-            snapshot.benchmark_comparison,
-          xgboost_feature_importances:
-            (overview.xgboost_feature_importances as Record<string, number>) ??
-            snapshot.xgboost_feature_importances,
-          network_geojson:
-            (topology.network_geojson as DemoBundle['network_geojson']) ??
-            snapshot.network_geojson,
-          ranked_inspection_list: queue.items ?? snapshot.ranked_inspection_list,
-          prv_recommendations: prv.recommendations ?? snapshot.prv_recommendations,
-          noise_dropout_sensitivity: sensitivity ?? snapshot.noise_dropout_sensitivity,
-        }
-
-        return {
-          mode: 'live',
-          apiBaseUrl: apiBase,
-          dbDialect: health.db_dialect,
-          bundle: liveBundle,
-        }
+      const liveBundle: DemoBundle = {
+        ...snapshot,
+        dataset_summary:
+          (overview.dataset_summary as DemoBundle['dataset_summary']) ??
+          snapshot.dataset_summary,
+        benchmark_comparison:
+          (overview.benchmark_comparison as DemoBundle['benchmark_comparison']) ??
+          snapshot.benchmark_comparison,
+        xgboost_feature_importances:
+          (overview.xgboost_feature_importances as Record<string, number>) ??
+          snapshot.xgboost_feature_importances,
+        network_geojson:
+          (topology.network_geojson as DemoBundle['network_geojson']) ??
+          snapshot.network_geojson,
+        ranked_inspection_list: queue.items ?? snapshot.ranked_inspection_list,
+        prv_recommendations: prv.recommendations ?? snapshot.prv_recommendations,
+        noise_dropout_sensitivity: sensitivity ?? snapshot.noise_dropout_sensitivity,
       }
-    } catch {
-      // Graceful fallback to verified static WNTR snapshot
+
+      return {
+        mode: 'live',
+        apiBaseUrl: apiBase,
+        dbDialect: health.db_dialect,
+        bundle: liveBundle,
+      }
     }
+  } catch {
+    // Graceful fallback to verified static WNTR snapshot
   }
 
   const bundle = await snapshotPromise
@@ -113,8 +123,9 @@ export async function bootstrapPravahData(): Promise<AppBootstrapData> {
 
 /**
  * Exact FAVAD (Q ∝ P^N1) PRV pressure-management simulation.
- * Runs live via POST /api/v1/prv-advisor/simulate when API is online, or computes
- * identical physics client-side in VERIFIED WNTR SNAPSHOT mode.
+ * Runs live via POST /api/v1/prv-advisor/simulate when API is online (including
+ * same-origin `apiBaseUrl === ""` on Vercel), or computes identical physics
+ * client-side in VERIFIED WNTR SNAPSHOT mode.
  */
 export function computeFavadClientSide(
   rec: PrvRecommendation,
@@ -172,7 +183,7 @@ export async function simulatePrvSetpoint(
   targetSetpointM: number,
   minServicePressureM = 12.0
 ): Promise<PrvSimulationResult> {
-  if (apiBaseUrl) {
+  if (apiBaseUrl !== null) {
     try {
       return await fetchJsonWithTimeout<PrvSimulationResult>(
         `${apiBaseUrl}/api/v1/prv-advisor/simulate`,
@@ -214,7 +225,6 @@ export function resolveSensitivityScenario(
     return { row: exact, isExactSimulated: true }
   }
 
-  // Conservative multiplicative composition from the two exact single-axis evaluations
   const nRow =
     matrix.gaussian_noise_sweep.find((r) => Math.abs(r.noise_pct - noisePct) < 0.01) ??
     matrix.gaussian_noise_sweep[0]
@@ -226,7 +236,7 @@ export function resolveSensitivityScenario(
   const precision = Math.min(nRow.detection_precision, dRow.detection_precision)
   const recall = Math.max(
     0,
-    Math.min(1, nRow.detection_recall * dRow.detection_recall / Math.max(base.detection_recall, 0.01))
+    Math.min(1, (nRow.detection_recall * dRow.detection_recall) / Math.max(base.detection_recall, 0.01))
   )
   const f1 = precision + recall > 0 ? (2 * precision * recall) / (precision + recall) : 0
   const top1 = Math.max(
