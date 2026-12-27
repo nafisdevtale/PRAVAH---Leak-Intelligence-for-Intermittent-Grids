@@ -1,21 +1,30 @@
 @import "tailwindcss";
-@import "leaflet/dist/leaflet.css";
+@import "maplibre-gl/dist/maplibre-gl.css";
 
 @layer base {
   :root {
-    --bg-canvas: #0B1120;
-    --bg-panel: #12172B;
-    --border-subtle: #1F2942;
-    --accent-cyan: #1E9FBF;
-    --accent-emerald: #1F8A3F;
-    --accent-amber: #C9A227;
-    --accent-red: #D9402B;
+    --canvas: #090C12;
+    --surface: #101522;
+    --surface-hover: #171E30;
+    --hairline: rgba(255, 255, 255, 0.08);
+    --hairline-strong: rgba(255, 255, 255, 0.14);
+    --text-primary: #F8FAFC;
+    --text-secondary: #A3B1C6;
+    --accent-flow: #22D3EE;
+    --accent-healthy: #34D399;
+    --accent-warn: #FBBF24;
+    --accent-leak: #F43F5E;
   }
 
-  body {
+  html,
+  body,
+  #root {
+    height: 100%;
+    background-color: #090C12;
+    color: #F8FAFC;
     font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-    background-color: #0B1120;
-    color: #F1F5F9;
+    font-size: 14px;
+    line-height: 1.5;
   }
 
   .font-mono-num {
@@ -24,98 +33,95 @@
   }
 }
 
-/* Pulsing highlight animation for Top-1 localized suspect pipe segments on Leaflet SVG layer */
-@keyframes pulseLeakStroke {
+/* Blueprint dot-grid canvas for HiDPI Schematic Twin */
+.schematic-canvas {
+  background-color: #090C12;
+  background-image: radial-gradient(rgba(163, 177, 198, 0.14) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+/* Smooth directional flow animation along pressurized pipes */
+@keyframes flowDashMove {
+  from {
+    stroke-dashoffset: 32;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.pipe-flow-animated {
+  stroke-dasharray: 7 9;
+  animation: flowDashMove 1.4s linear infinite;
+}
+
+.pipe-flow-surge {
+  stroke-dasharray: 9 7;
+  animation: flowDashMove 0.7s linear infinite;
+}
+
+/* Crisp pulsing halo for Top-1 localized suspect branch */
+@keyframes leakHaloPulse {
   0%, 100% {
-    stroke-opacity: 1;
-    stroke-width: 7px;
+    stroke-opacity: 0.48;
   }
   50% {
-    stroke-opacity: 0.45;
-    stroke-width: 10px;
+    stroke-opacity: 0.14;
   }
 }
 
-.pipe-top1-pulse {
-  animation: pulseLeakStroke 1.6s ease-in-out infinite;
-  filter: drop-shadow(0 0 6px rgba(217, 64, 43, 0.85));
+.pipe-leak-halo {
+  animation: leakHaloPulse 1.6s ease-in-out infinite;
 }
 
-.pipe-top2-highlight {
-  filter: drop-shadow(0 0 4px rgba(201, 162, 39, 0.65));
+/* MapLibre dark control restyling */
+.maplibregl-ctrl-group {
+  background: rgba(16, 21, 34, 0.92) !important;
+  border: 1px solid rgba(255, 255, 255, 0.1) !important;
+  border-radius: 10px !important;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45) !important;
+  overflow: hidden;
 }
 
-/* Clean dark Leaflet chrome with subtle engineering schematic grid fallback */
-.leaflet-container {
-  background-color: #0B1120 !important;
-  background-image:
-    linear-gradient(to right, rgba(30, 159, 191, 0.07) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(30, 159, 191, 0.07) 1px, transparent 1px) !important;
-  background-size: 32px 32px !important;
-  font-family: 'Inter', sans-serif !important;
+.maplibregl-ctrl-group button {
+  background: transparent !important;
+  border-color: rgba(255, 255, 255, 0.08) !important;
 }
 
-/* Dark-invert filter applied strictly to OSM street tiles — leaves pipes/markers/popups untouched */
-.leaflet-tile-pane {
-  filter: invert(100%) hue-rotate(180deg) brightness(86%) contrast(92%) saturate(35%);
-  opacity: 0.8;
+.maplibregl-ctrl-group button:hover {
+  background: rgba(255, 255, 255, 0.08) !important;
 }
 
-.leaflet-popup-content-wrapper,
-.leaflet-popup-tip {
-  background: #12172B !important;
-  color: #F1F5F9 !important;
-  border: 1px solid #263354;
-  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.55) !important;
+.maplibregl-ctrl-group button span {
+  filter: invert(1);
 }
 
-.leaflet-tooltip {
-  background: #12172B !important;
-  color: #E2E8F0 !important;
-  border: 1px solid #2B3B61 !important;
-  border-radius: 6px !important;
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5) !important;
-  padding: 6px 10px !important;
-  font-size: 12px !important;
-}
-
-.leaflet-control-attribution {
-  background: rgba(11, 17, 32, 0.78) !important;
+.maplibregl-ctrl-attrib {
+  background: rgba(9, 12, 18, 0.78) !important;
   color: #64748B !important;
-  font-size: 10px !important;
+  font-size: 11px !important;
+  border-radius: 6px 0 0 0;
 }
 
-.leaflet-control-attribution a {
+.maplibregl-ctrl-attrib a {
   color: #94A3B8 !important;
 }
 
-/* Custom slim dark range slider for PRV advisor */
-input[type='range'].pravah-slider {
-  -webkit-appearance: none;
-  appearance: none;
-  height: 6px;
-  border-radius: 999px;
-  background: #1E293B;
-  outline: none;
+/* Subtle custom scrollbars for Obsidian surfaces */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
 }
 
-input[type='range'].pravah-slider::-webkit-slider-thumb {
-  -webkit-appearance: none;
-  appearance: none;
-  width: 18px;
-  height: 18px;
-  border-radius: 999px;
-  background: #1E9FBF;
-  border: 2px solid #0B1120;
-  cursor: pointer;
-  box-shadow: 0 0 0 3px rgba(30, 159, 191, 0.25);
+::-webkit-scrollbar-track {
+  background: #090C12;
 }
 
-input[type='range'].pravah-slider::-moz-range-thumb {
-  width: 18px;
-  height: 18px;
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.12);
   border-radius: 999px;
-  background: #1E9FBF;
-  border: 2px solid #0B1120;
-  cursor: pointer;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.22);
 }
