@@ -1,18 +1,112 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import L from 'leaflet'
 import { LocateFixed, Minus, Plus } from 'lucide-react'
+import type { DemoBundle } from '../types/pravah'
+import type { ConcreteZone, ZoneScope } from '../store/usePravahStore'
 import { cn } from '../lib/cn'
 import { formatAreaLabel } from './ui/Primitives'
-import type { ConcreteZone, InspectedItem, ZoneScope } from '../store/usePravahStore'
-import type { DemoBundle, HydraulicPhase } from '../types/pravah'
+
+export interface InspectableAsset {
+  kind: 'pipe' | 'node'
+  id: string
+  dmaId: string
+  dmaName: string
+  title: string
+  subtitle: string
+  isSensor?: boolean
+  isInlet?: boolean
+  isTail?: boolean
+  diameterMm?: number
+  lengthM?: number
+  material?: string
+  areaId?: string
+  suspectRank?: 1 | 2 | null
+  estLossLDay?: number
+  estLossLHr?: number
+  pressureDropM?: number
+  liveHeadM?: number
+  similarityPct?: number
+  latlon?: [number, number]
+}
+
+export type MapTheme = 'streets' | 'satellite' | 'dark'
+
+interface ParsedPipe {
+  id: string
+  dmaId: string
+  areaId: string
+  lengthM: number
+  diameterMm: number
+  material: string
+  latlngs: [number, number][]
+  midLatLng: [number, number]
+}
+
+interface ParsedNode {
+  id: string
+  dmaId: string
+  latlng: [number, number]
+  isSensor: boolean
+  isInlet: boolean
+  isTail: boolean
+}
+
+function convexHullLatLng(points: [number, number][]): [number, number][] {
+  if (points.length <= 2) return points
+  const pts = [...points].sort((a, b) => (a[1] === b[1] ? a[0] - b[0] : a[1] - b[1]))
+  const cross = (o: [number, number], a: [number, number], b: [number, number]) =>
+    (a[1] - o[1]) * (b[0] - o[0]) - (a[0] - o[0]) * (b[1] - o[1])
+  const lower: [number, number][] = []
+  for (const p of pts) {
+    while (lower.length >= 2 && cross(lower[lower.length - 2], lower[lower.length - 1], p) <= 0) {
+      lower.pop()
+    }
+    lower.push(p)
+  }
+  const upper: [number, number][] = []
+  for (let i = pts.length - 1; i >= 0; i--) {
+    const p = pts[i]
+    while (upper.length >= 2 && cross(upper[upper.length - 2], upper[upper.length - 1], p) <= 0) {
+      upper.pop()
+    }
+    upper.push(p)
+  }
+  return [...lower.slice(0, -1), ...upper.slice(0, -1)]
+}
+
+function expandHullLatLng(hull: [number, number][], pad = 0.00055): [number, number][] {
+  if (hull.length === 0) return hull
+  const cLat = hull.reduce((s, p) => s + p[0], 0) / hull.length
+  const cLng = hull.reduce((s, p) => s + p[1], 0) / hull.length
+  return hull.map(([lat, lng]) => {
+    const dLat = lat - cLat
+    const dLng = lng - cLng
+    const dist = Math.hypot(dLat, dLng) || 1e-6
+    return [lat + (dLat / dist) * pad, lng + (dLng / dist) * pad]
+  })
+}
+
+const DISTRICT_COLORS: Record<string, { fill: string; stroke: string; badge: string }> = {
+  'DMA-1': { fill: '#1479FF', stroke: '#1479FF', badge: '#0D5BD6' },
+  'DMA-2': { fill: '#0099CC', stroke: '#0099CC', badge: '#0284C7' },
+  'DMA-3': { fill: '#4F5BFF', stroke: '#4F5BFF', badge: '#4338CA' },
+}
+
+const PHASE_HUD: Record<string, { label: string; dot: string; text: string }> = {
+  OFF_EMPTY: { label: 'Supply Off', dot: '#94A3B8', text: 'text-slate-600' },
+  FILLING_SURGE: { label: 'Tank Refill', dot: '#F59E0B', text: 'text-amber-700' },
+  PRESSURIZED: { label: 'Steady Supply', dot: '#10B981', text: 'text-emerald-700' },
+  DRAINING: { label: 'Draining', dot: '#0EA5E9', text: 'text-sky-700' },
+}
 
 interface WaterGridMapProps {
   bundle: DemoBundle
   zoneScope: ZoneScope
   activeZone: ConcreteZone
-  onSelectZone: (zone: ConcreteZone) => void
-  onInspect: (item: InspectedItem) => void
+  onSelectZone: (z: ZoneScope) => void
+  onInspect: (asset: InspectableAsset) => void
   selectedAssetId?: string | null
-  currentPhase: HydraulicPhase
+  currentPhase: string
   leakActive: boolean
   top1AreaId: string
   top2AreaId: string
@@ -21,88 +115,12 @@ interface WaterGridMapProps {
   sensorDrops: Record<string, number>
   currentInletP: number
   currentTailP: number
+  currentFlowLps?: number
+  currentDate?: string
+  currentTime?: string
+  isStreaming?: boolean
   heightClassName?: string
-  headerExtra?: React.ReactNode
-}
-
-interface Pt {
-  x: number
-  y: number
-}
-
-const ZONE_STYLE: Record<
-  string,
-  { fill: string; activeFill: string; stroke: string; activeStroke: string }
-> = {
-  'DMA-1': {
-    fill: 'rgba(224, 242, 254, 0.34)',
-    activeFill: 'rgba(224, 242, 254, 0.56)',
-    stroke: '#CBD5E1',
-    activeStroke: '#0369A1',
-  },
-  'DMA-2': {
-    fill: 'rgba(207, 250, 254, 0.32)',
-    activeFill: 'rgba(207, 250, 254, 0.52)',
-    stroke: '#CBD5E1',
-    activeStroke: '#0891B2',
-  },
-  'DMA-3': {
-    fill: 'rgba(241, 245, 249, 0.58)',
-    activeFill: 'rgba(224, 242, 254, 0.45)',
-    stroke: '#CBD5E1',
-    activeStroke: '#0284C7',
-  },
-}
-
-function convexHull(points: Pt[]): Pt[] {
-  if (points.length <= 3) return points
-  const pts = [...points].sort((a, b) => (a.x === b.x ? a.y - b.y : a.x - b.x))
-  const cross = (o: Pt, a: Pt, b: Pt) => (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x)
-  const lower: Pt[] = []
-  for (const p of pts) {
-    while (lower.length >= 2 && cross(lower[lower.length - 2], lower[lower.length - 1], p) <= 0) {
-      lower.pop()
-    }
-    lower.push(p)
-  }
-  const upper: Pt[] = []
-  for (let i = pts.length - 1; i >= 0; i--) {
-    const p = pts[i]
-    while (upper.length >= 2 && cross(upper[upper.length - 2], upper[upper.length - 1], p) <= 0) {
-      upper.pop()
-    }
-    upper.push(p)
-  }
-  upper.pop()
-  lower.pop()
-  return lower.concat(upper)
-}
-
-function expandHull(pts: Pt[], margin: number): Pt[] {
-  if (pts.length === 0) return pts
-  const cx = pts.reduce((s, p) => s + p.x, 0) / pts.length
-  const cy = pts.reduce((s, p) => s + p.y, 0) / pts.length
-  return pts.map((p) => {
-    const dx = p.x - cx
-    const dy = p.y - cy
-    const len = Math.hypot(dx, dy) || 1
-    return { x: p.x + (dx / len) * margin, y: p.y + (dy / len) * margin }
-  })
-}
-
-function roundedPolygonPath(pts: Pt[]): string {
-  if (pts.length < 3) return ''
-  const n = pts.length
-  const mid = (a: Pt, b: Pt) => ({ x: 0.5 * (a.x + b.x), y: 0.5 * (a.y + b.y) })
-  const firstMid = mid(pts[n - 1], pts[0])
-  let d = `M ${firstMid.x.toFixed(1)} ${firstMid.y.toFixed(1)}`
-  for (let i = 0; i < n; i++) {
-    const curr = pts[i]
-    const next = pts[(i + 1) % n]
-    const nextMid = mid(curr, next)
-    d += ` Q ${curr.x.toFixed(1)} ${curr.y.toFixed(1)} ${nextMid.x.toFixed(1)} ${nextMid.y.toFixed(1)}`
-  }
-  return `${d} Z`
+  headerExtra?: ReactNode
 }
 
 export function WaterGridMap({
@@ -121,741 +139,777 @@ export function WaterGridMap({
   sensorDrops,
   currentInletP,
   currentTailP,
-  heightClassName = 'h-[430px] sm:h-[490px]',
+  currentFlowLps,
+  currentDate,
+  currentTime,
+  isStreaming = false,
+  heightClassName = 'h-[440px]',
   headerExtra,
 }: WaterGridMapProps) {
-  const { pipes, nodes, zoneHulls } = useMemo(() => {
-    const pipeList: {
-      id: string
-      dmaId: string
-      areaId: string
-      isFeeder: boolean
-      diameterMm: number
-      x1: number
-      y1: number
-      x2: number
-      y2: number
-      mx: number
-      my: number
-      props: Record<string, unknown>
-    }[] = []
+  const containerRef = useRef<HTMLDivElement | null>(null)
+  const mapRef = useRef<L.Map | null>(null)
+  const userMovedRef = useRef<boolean>(false)
+  const lastDimsRef = useRef<{ w: number; h: number }>({ w: 0, h: 0 })
+  const svgRendererRef = useRef<L.SVG | null>(null)
+  const tileGroupRef = useRef<L.LayerGroup | null>(null)
+  const districtGroupRef = useRef<L.LayerGroup | null>(null)
+  const pipeGroupRef = useRef<L.LayerGroup | null>(null)
+  const nodeGroupRef = useRef<L.LayerGroup | null>(null)
+  const hotspotGroupRef = useRef<L.LayerGroup | null>(null)
+  const onInspectRef = useRef(onInspect)
+  onInspectRef.current = onInspect
 
-    const nodeList: {
-      id: string
-      dmaId: string
-      x: number
-      y: number
-      isSensor: boolean
-      isInlet: boolean
-      isTail: boolean
-      props: Record<string, unknown>
-    }[] = []
+  const [theme, setTheme] = useState<MapTheme>('streets')
+  const [zoomDisplay, setZoomDisplay] = useState<number>(15)
+  const [mapReady, setMapReady] = useState(false)
 
-    const ptsByZone: Record<string, Pt[]> = {}
+  const dmaList = useMemo(() => Object.values(bundle.dma_zones), [bundle.dma_zones])
 
-    for (const f of bundle.network_geojson.features) {
-      const p = f.properties
-      if (f.geometry.type === 'LineString') {
-        const sxy = (p.start_xy as [number, number]) ?? [0, 0]
-        const exy = (p.end_xy as [number, number]) ?? [0, 0]
-        const x1 = sxy[0]
-        const y1 = -sxy[1]
-        const x2 = exy[0]
-        const y2 = -exy[1]
-        pipeList.push({
-          id: String(p.pipe_id ?? ''),
+  const dmaNameMap = useMemo(() => {
+    const m: Record<string, string> = {}
+    for (const d of dmaList) m[d.dma_id] = d.name
+    return m
+  }, [dmaList])
+
+  const parsedNetwork = useMemo(() => {
+    const pipes: ParsedPipe[] = []
+    const nodes: ParsedNode[] = []
+
+    for (const feat of bundle.network_geojson.features) {
+      const p = feat.properties ?? {}
+      if (feat.geometry.type === 'LineString') {
+        const coords = feat.geometry.coordinates as [number, number][]
+        if (!Array.isArray(coords) || coords.length < 2) continue
+        const latlngs: [number, number][] = coords.map(([lng, lat]) => [lat, lng])
+        const mid = latlngs[Math.floor(latlngs.length / 2)]
+        const first = latlngs[0]
+        const last = latlngs[latlngs.length - 1]
+        const midLatLng: [number, number] =
+          latlngs.length === 2 ? [(first[0] + last[0]) / 2, (first[1] + last[1]) / 2] : mid
+        const pipeId = String(p.pipe_id ?? p.id ?? '')
+        if (!pipeId) continue
+        pipes.push({
+          id: pipeId,
           dmaId: String(p.dma_id ?? ''),
           areaId: String(p.area_id ?? ''),
-          isFeeder: p.feature_kind === 'feeder_pipe',
+          lengthM: Number(p.length_m ?? 0),
           diameterMm: Number(p.diameter_mm ?? 150),
-          x1,
-          y1,
-          x2,
-          y2,
-          mx: 0.5 * (x1 + x2),
-          my: 0.5 * (y1 + y2),
-          props: p,
+          material: String(p.material ?? 'DI'),
+          latlngs,
+          midLatLng,
         })
-      } else if (f.geometry.type === 'Point') {
-        if (String(p.node_type ?? '') === 'reservoir') continue
-        const xy = (p.xy as [number, number]) ?? [0, 0]
-        const x = xy[0]
-        const y = -xy[1]
-        const dmaId = String(p.dma_id ?? '')
-        nodeList.push({
-          id: String(p.node_id ?? ''),
-          dmaId,
-          x,
-          y,
+      } else if (feat.geometry.type === 'Point') {
+        const coords = feat.geometry.coordinates as [number, number]
+        const rawLatLon = Array.isArray(p.latlon) && p.latlon.length === 2 ? (p.latlon as [number, number]) : null
+        const latlng: [number, number] = rawLatLon
+          ? [Number(rawLatLon[0]), Number(rawLatLon[1])]
+          : [Number(coords[1]), Number(coords[0])]
+        const nodeId = String(p.node_id ?? p.id ?? '')
+        if (!nodeId || !Number.isFinite(latlng[0]) || !Number.isFinite(latlng[1])) continue
+        nodes.push({
+          id: nodeId,
+          dmaId: String(p.dma_id ?? ''),
+          latlng,
           isSensor: Boolean(p.is_pressure_sensor),
           isInlet: Boolean(p.is_inlet),
           isTail: Boolean(p.is_critical_tail),
-          props: p,
         })
-        ;(ptsByZone[dmaId] ??= []).push({ x, y })
       }
     }
 
-    const hulls = Object.entries(ptsByZone).map(([dmaId, pts]) => {
-      const expanded = expandHull(convexHull(pts), 72)
-      const minY = Math.min(...expanded.map((pt) => pt.y))
-      const avgX = expanded.reduce((s, pt) => s + pt.x, 0) / Math.max(expanded.length, 1)
-      return {
-        dmaId: dmaId as ConcreteZone,
-        name: bundle.dma_zones[dmaId]?.name ?? dmaId,
-        pathD: roundedPolygonPath(expanded),
-        labelX: avgX,
-        labelY: minY - 14,
+    const hulls: { dmaId: string; name: string; ring: [number, number][]; center: [number, number] }[] = []
+    for (const dma of dmaList) {
+      const zPts = nodes.filter((n) => n.dmaId === dma.dma_id).map((n) => n.latlng)
+      if (zPts.length < 3) continue
+      const expanded = expandHullLatLng(convexHullLatLng(zPts), 0.00058)
+      const cLat = expanded.reduce((s, pt) => s + pt[0], 0) / expanded.length
+      const cLng = expanded.reduce((s, pt) => s + pt[1], 0) / expanded.length
+      hulls.push({
+        dmaId: dma.dma_id,
+        name: dma.name,
+        ring: expanded,
+        center: [cLat, cLng],
+      })
+    }
+
+    return { pipes, nodes, hulls }
+  }, [bundle.network_geojson.features, dmaList])
+
+  const getBoundsForScope = useCallback(
+    (scope: ZoneScope): L.LatLngBounds | null => {
+      const pts = parsedNetwork.nodes
+        .filter((n) => scope === 'ALL' || n.dmaId === scope)
+        .map((n) => n.latlng)
+      if (pts.length === 0) return null
+      return L.latLngBounds(pts)
+    },
+    [parsedNetwork.nodes]
+  )
+
+  const handleFitView = useCallback(() => {
+    const map = mapRef.current
+    if (!map) return
+    const bounds = getBoundsForScope(zoneScope)
+    if (!bounds) return
+    map.flyToBounds(bounds, {
+      paddingTopLeft: [48, 76],
+      paddingBottomRight: [74, 58],
+      maxZoom: zoneScope === 'ALL' ? 15 : 16.5,
+      duration: 0.55,
+    })
+  }, [getBoundsForScope, zoneScope])
+
+  // 1. Initialize Leaflet map once
+  useEffect(() => {
+    const el = containerRef.current
+    if (!el || mapRef.current) return
+
+    const initialBounds = getBoundsForScope(zoneScope)
+    const map = L.map(el, {
+      zoomControl: false,
+      attributionControl: true,
+      preferCanvas: false,
+      minZoom: 12,
+      maxZoom: 19,
+      zoomSnap: 0.25,
+    })
+
+    if (initialBounds) {
+      map.fitBounds(initialBounds, {
+        paddingTopLeft: [48, 76],
+        paddingBottomRight: [74, 58],
+        maxZoom: zoneScope === 'ALL' ? 15 : 16.5,
+      })
+    } else {
+      map.setView([18.524, 73.867], 15)
+    }
+
+    map.attributionControl.setPrefix(false)
+
+    const svgRenderer = L.svg({ padding: 0.6 })
+    svgRenderer.addTo(map)
+
+    const tileGroup = L.layerGroup().addTo(map)
+    const districtGroup = L.layerGroup().addTo(map)
+    const pipeGroup = L.layerGroup().addTo(map)
+    const nodeGroup = L.layerGroup().addTo(map)
+    const hotspotGroup = L.layerGroup().addTo(map)
+
+    map.on('zoomend', () => {
+      setZoomDisplay(Math.round(map.getZoom() * 10) / 10)
+    })
+    map.on('dragstart', () => {
+      userMovedRef.current = true
+    })
+
+    mapRef.current = map
+    svgRendererRef.current = svgRenderer
+    tileGroupRef.current = tileGroup
+    districtGroupRef.current = districtGroup
+    pipeGroupRef.current = pipeGroup
+    nodeGroupRef.current = nodeGroup
+    hotspotGroupRef.current = hotspotGroup
+    setZoomDisplay(Math.round(map.getZoom() * 10) / 10)
+    setMapReady(true)
+
+    lastDimsRef.current = { w: el.clientWidth, h: el.clientHeight }
+    const ro = new ResizeObserver(() => {
+      map.invalidateSize({ animate: false })
+      const nw = el.clientWidth
+      const nh = el.clientHeight
+      if (
+        !userMovedRef.current &&
+        (Math.abs(nw - lastDimsRef.current.w) > 24 || Math.abs(nh - lastDimsRef.current.h) > 24)
+      ) {
+        lastDimsRef.current = { w: nw, h: nh }
+        const b = getBoundsForScope(zoneScope)
+        if (b) {
+          map.fitBounds(b, {
+            paddingTopLeft: [48, 76],
+            paddingBottomRight: [74, 58],
+            maxZoom: zoneScope === 'ALL' ? 15 : 16.5,
+          })
+        }
       }
     })
-
-    return { pipes: pipeList, nodes: nodeList, zoneHulls: hulls }
-  }, [bundle])
-
-  const wrapRef = useRef<HTMLDivElement | null>(null)
-  const [cam, setCam] = useState({ tx: 0, ty: 0, scale: 0.45 })
-  const [dragging, setDragging] = useState(false)
-  const dragOrigin = useRef({ px: 0, py: 0, tx: 0, ty: 0 })
-  const [hoveredPipeId, setHoveredPipeId] = useState<string | null>(null)
-  const [hoveredNodeId, setHoveredNodeId] = useState<string | null>(null)
-
-  // Explicit 4-layer map controls
-  const [showZones, setShowZones] = useState(true)
-  const [showFlow, setShowFlow] = useState(true)
-  const [showSensors, setShowSensors] = useState(true)
-  const [showLabels, setShowLabels] = useState(true)
-
-  const fitToScope = (target: ZoneScope) => {
-    const el = wrapRef.current
-    if (!el) return
-    const rect = el.getBoundingClientRect()
-    if (rect.width < 60 || rect.height < 60) return
-
-    const scopedNodes = target === 'ALL' ? nodes : nodes.filter((n) => n.dmaId === target)
-    if (scopedNodes.length === 0) return
-
-    const padX = target === 'ALL' ? 140 : 145
-    const padY = target === 'ALL' ? 120 : 125
-    const minX = Math.min(...scopedNodes.map((n) => n.x)) - padX
-    const maxX = Math.max(...scopedNodes.map((n) => n.x)) + padX
-    const minY = Math.min(...scopedNodes.map((n) => n.y)) - padY - 22
-    const maxY = Math.max(...scopedNodes.map((n) => n.y)) + padY + 18
-
-    const worldW = Math.max(maxX - minX, 240)
-    const worldH = Math.max(maxY - minY, 240)
-    const scale = Math.min((rect.width - 28) / worldW, (rect.height - 28) / worldH)
-    const cx = 0.5 * (minX + maxX)
-    const cy = 0.5 * (minY + maxY)
-    setCam({
-      scale: Math.max(0.12, Math.min(2.5, scale)),
-      tx: rect.width * 0.5 - cx * scale,
-      ty: rect.height * 0.5 - cy * scale,
-    })
-  }
-
-  useEffect(() => {
-    // Fit on mount and whenever container resizes or scope changes
-    const raf = window.requestAnimationFrame(() => fitToScope(zoneScope))
-    const el = wrapRef.current
-    if (!el) return () => window.cancelAnimationFrame(raf)
-    const ro = new ResizeObserver(() => fitToScope(zoneScope))
     ro.observe(el)
+
     return () => {
-      window.cancelAnimationFrame(raf)
       ro.disconnect()
+      map.remove()
+      mapRef.current = null
+      svgRendererRef.current = null
+      tileGroupRef.current = null
+      districtGroupRef.current = null
+      pipeGroupRef.current = null
+      nodeGroupRef.current = null
+      hotspotGroupRef.current = null
+      setMapReady(false)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [zoneScope, nodes])
+  }, [])
 
-  const zoomAt = (factor: number, cx?: number, cy?: number) => {
-    const el = wrapRef.current
-    if (!el) return
-    const rect = el.getBoundingClientRect()
-    const ox = cx ?? rect.width / 2
-    const oy = cy ?? rect.height / 2
-    setCam((prev) => {
-      const nextScale = Math.max(0.12, Math.min(3.5, prev.scale * factor))
-      const ratio = nextScale / prev.scale
-      return {
-        scale: nextScale,
-        tx: ox - (ox - prev.tx) * ratio,
-        ty: oy - (oy - prev.ty) * ratio,
-      }
+  // 2. Smoothly fly to selected DMA scope when user switches neighborhood pills
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map || !mapReady) return
+    const bounds = getBoundsForScope(zoneScope)
+    if (!bounds) return
+    userMovedRef.current = false
+    map.flyToBounds(bounds, {
+      paddingTopLeft: [48, 76],
+      paddingBottomRight: [74, 58],
+      maxZoom: zoneScope === 'ALL' ? 15 : 16.5,
+      duration: 0.55,
     })
-  }
+  }, [zoneScope, getBoundsForScope, mapReady])
 
-  const handleWheel: React.WheelEventHandler<HTMLDivElement> = (e) => {
-    e.preventDefault()
-    const el = wrapRef.current
-    if (!el) return
-    const rect = el.getBoundingClientRect()
-    zoomAt(e.deltaY < 0 ? 1.14 : 0.88, e.clientX - rect.left, e.clientY - rect.top)
-  }
+  // 3. Switch real-time basemap tiles cleanly (`Streets` | `Satellite` | `Dark` — 100% keyless Esri)
+  useEffect(() => {
+    const tileGroup = tileGroupRef.current
+    if (!tileGroup || !mapReady) return
+    tileGroup.clearLayers()
 
-  const { top1Callout, top2Callout } = useMemo(() => {
-    if (!leakActive) return { top1Callout: null, top2Callout: null }
-    const p1 =
-      pipes.find((p) => p.id === top1PipeId) ??
-      pipes.find((p) => p.dmaId === activeZone && p.areaId === top1AreaId)
-    const p2 =
-      pipes.find((p) => p.id === top2PipeId && p.areaId === top2AreaId) ??
-      pipes.find((p) => p.dmaId === activeZone && p.areaId === top2AreaId)
-    return {
-      top1Callout: p1 ? { x: p1.mx, y: p1.my, label: formatAreaLabel(top1AreaId) } : null,
-      top2Callout:
-        p2 && top2AreaId && top2AreaId !== top1AreaId
-          ? { x: p2.mx, y: p2.my, label: formatAreaLabel(top2AreaId) }
-          : null,
+    if (theme === 'streets') {
+      L.tileLayer(
+        'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',
+        {
+          maxNativeZoom: 18,
+          maxZoom: 19,
+          keepBuffer: 4,
+          updateWhenIdle: false,
+          attribution: '&copy; Esri &amp; OpenStreetMap contributors',
+        }
+      ).addTo(tileGroup)
+    } else if (theme === 'satellite') {
+      L.tileLayer(
+        'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+        {
+          maxNativeZoom: 18,
+          maxZoom: 19,
+          keepBuffer: 4,
+          updateWhenIdle: false,
+          attribution: '&copy; Esri World Imagery',
+        }
+      ).addTo(tileGroup)
+      L.tileLayer(
+        'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',
+        {
+          maxNativeZoom: 18,
+          maxZoom: 19,
+          keepBuffer: 4,
+          opacity: 0.9,
+        }
+      ).addTo(tileGroup)
+    } else {
+      L.tileLayer(
+        'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}',
+        {
+          maxNativeZoom: 16,
+          maxZoom: 19,
+          keepBuffer: 4,
+          updateWhenIdle: false,
+          attribution: '&copy; Esri Dark Canvas',
+        }
+      ).addTo(tileGroup)
+      L.tileLayer(
+        'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}',
+        {
+          maxNativeZoom: 16,
+          maxZoom: 19,
+          keepBuffer: 4,
+          opacity: 0.92,
+        }
+      ).addTo(tileGroup)
     }
-  }, [leakActive, pipes, activeZone, top1PipeId, top2PipeId, top1AreaId, top2AreaId])
+  }, [theme, mapReady])
 
-  const flowAnimClass =
-    !showFlow
-      ? ''
-      : currentPhase === 'FILLING_SURGE'
-        ? 'flow-dash-surge'
-        : currentPhase === 'PRESSURIZED'
-          ? 'flow-dash-steady'
-          : ''
+  // 4. Sync hydraulic pipes, district boundaries, pressure loggers & pulsing leak pins
+  useEffect(() => {
+    const districtGroup = districtGroupRef.current
+    const pipeGroup = pipeGroupRef.current
+    const nodeGroup = nodeGroupRef.current
+    const hotspotGroup = hotspotGroupRef.current
+    const svgRenderer = svgRendererRef.current
+    if (!districtGroup || !pipeGroup || !nodeGroup || !hotspotGroup || !svgRenderer || !mapReady) {
+      return
+    }
 
-  const inv = 1 / Math.max(cam.scale, 0.12)
+    districtGroup.clearLayers()
+    pipeGroup.clearLayers()
+    nodeGroup.clearLayers()
+    hotspotGroup.clearLayers()
+
+    const flowing = currentPhase === 'PRESSURIZED' || currentPhase === 'FILLING_SURGE'
+    const isDarkLike = theme === 'dark' || theme === 'satellite'
+
+    // A. District boundaries
+    for (const h of parsedNetwork.hulls) {
+      const style = DISTRICT_COLORS[h.dmaId] ?? DISTRICT_COLORS['DMA-1']
+      const isFocused = zoneScope === 'ALL' || zoneScope === h.dmaId
+      L.polygon(h.ring, {
+        renderer: svgRenderer,
+        color: style.stroke,
+        weight: isFocused ? 1.8 : 1,
+        dashArray: '5 4',
+        opacity: isFocused ? (isDarkLike ? 0.65 : 0.48) : 0.16,
+        fillColor: style.fill,
+        fillOpacity: isFocused ? (isDarkLike ? 0.12 : 0.08) : 0.02,
+        interactive: false,
+      }).addTo(districtGroup)
+    }
+
+    // B. Water distribution pipes + animated flow conduits
+    let top1Point: [number, number] | null = null
+    let top2Point: [number, number] | null = null
+    const top1AreaPts: [number, number][] = []
+    const top2AreaPts: [number, number][] = []
+
+    const activeEvent = bundle.localized_events.find(
+      (e) =>
+        e.dma_id === activeZone &&
+        (e.pravah_top1_area_id === top1AreaId || e.pravah_top1_pipe_id === top1PipeId)
+    )
+
+    for (const pipe of parsedNetwork.pipes) {
+      const inFocusedZone = zoneScope === 'ALL' || pipe.dmaId === zoneScope
+      const isSuspect1 =
+        leakActive &&
+        pipe.dmaId === activeZone &&
+        (pipe.id === top1PipeId || (!!top1AreaId && pipe.areaId === top1AreaId))
+      const isSuspect2 =
+        leakActive &&
+        pipe.dmaId === activeZone &&
+        !isSuspect1 &&
+        (pipe.id === top2PipeId || (!!top2AreaId && pipe.areaId === top2AreaId))
+      const isSelected = selectedAssetId === pipe.id
+      const isMain = pipe.diameterMm >= 200
+
+      if (pipe.id === top1PipeId && pipe.dmaId === activeZone) top1Point = pipe.midLatLng
+      if (pipe.id === top2PipeId && pipe.dmaId === activeZone) top2Point = pipe.midLatLng
+      if (pipe.areaId === top1AreaId && pipe.dmaId === activeZone) top1AreaPts.push(pipe.midLatLng)
+      if (pipe.areaId === top2AreaId && pipe.dmaId === activeZone) top2AreaPts.push(pipe.midLatLng)
+
+      const inspectPipe = () => {
+        const suspectRank: 1 | 2 | null = isSuspect1 ? 1 : isSuspect2 ? 2 : null
+        onInspectRef.current({
+          kind: 'pipe',
+          id: pipe.id,
+          dmaId: pipe.dmaId,
+          dmaName: dmaNameMap[pipe.dmaId] ?? pipe.dmaId,
+          title: `${formatAreaLabel(pipe.areaId)} · Pipe ${pipe.id}`,
+          subtitle: suspectRank
+            ? `Suspect #${suspectRank} leak segment in ${dmaNameMap[pipe.dmaId] ?? pipe.dmaId}`
+            : `Distribution segment in ${dmaNameMap[pipe.dmaId] ?? pipe.dmaId}`,
+          diameterMm: pipe.diameterMm,
+          lengthM: pipe.lengthM,
+          material: pipe.material,
+          areaId: pipe.areaId,
+          suspectRank,
+          estLossLDay: suspectRank === 1 ? activeEvent?.pravah_est_leak_volume_l_day : undefined,
+          estLossLHr: suspectRank === 1 ? activeEvent?.pravah_est_leak_rate_lph : undefined,
+          similarityPct:
+            suspectRank === 1 && activeEvent ? Math.round(activeEvent.pravah_top1_cosine * 100) : undefined,
+          latlon: pipe.midLatLng,
+        })
+      }
+
+      if (isSuspect1) {
+        L.polyline(pipe.latlngs, {
+          renderer: svgRenderer,
+          color: '#F43F5E',
+          weight: 14,
+          opacity: 0.28,
+          lineCap: 'round',
+          interactive: false,
+        }).addTo(pipeGroup)
+      } else if (isSuspect2) {
+        L.polyline(pipe.latlngs, {
+          renderer: svgRenderer,
+          color: '#F59E0B',
+          weight: 12,
+          opacity: 0.24,
+          lineCap: 'round',
+          interactive: false,
+        }).addTo(pipeGroup)
+      }
+
+      // Outer road casing for crisp legibility over streets and satellite imagery
+      L.polyline(pipe.latlngs, {
+        renderer: svgRenderer,
+        color: isSelected ? '#0F1B33' : isDarkLike ? '#0B1324' : '#FFFFFF',
+        weight: isSuspect1 ? 9 : isMain ? 7.5 : 5.5,
+        opacity: inFocusedZone ? 0.92 : 0.35,
+        lineCap: 'round',
+        interactive: false,
+      }).addTo(pipeGroup)
+
+      const baseColor = isSuspect1
+        ? '#E11D48'
+        : isSuspect2
+          ? '#D97706'
+          : flowing
+            ? '#1479FF'
+            : '#64748B'
+
+      const pipeLine = L.polyline(pipe.latlngs, {
+        renderer: svgRenderer,
+        color: baseColor,
+        weight: isSuspect1 ? 5.2 : isSuspect2 ? 4.4 : isMain ? 3.8 : 2.6,
+        opacity: inFocusedZone ? 0.96 : 0.32,
+        lineCap: 'round',
+      }).addTo(pipeGroup)
+
+      pipeLine.bindTooltip(
+        `<div style="font-size:11.5px;line-height:1.35">
+          <strong>Pipe ${pipe.id}</strong> · ${formatAreaLabel(pipe.areaId)}<br/>
+          <span style="color:#526582">Ø${pipe.diameterMm} mm ${pipe.material} · ${Math.round(pipe.lengthM)} m</span>
+        </div>`,
+        { sticky: true, direction: 'top', offset: [0, -6] }
+      )
+      pipeLine.on('click', inspectPipe)
+
+      // Animated directional flow stream dashes during Filling or Steady Supply
+      if (flowing && inFocusedZone && !isSuspect1 && !isSuspect2) {
+        const animPipe = L.polyline(pipe.latlngs, {
+          renderer: svgRenderer,
+          color: currentPhase === 'FILLING_SURGE' ? '#F59E0B' : '#38BDF8',
+          weight: isMain ? 2.4 : 1.7,
+          opacity: 0.92,
+          dashArray: currentPhase === 'FILLING_SURGE' ? '8 10' : '6 10',
+          className: currentPhase === 'FILLING_SURGE' ? 'flow-dash-surge' : 'flow-dash-steady',
+          interactive: false,
+        }).addTo(pipeGroup)
+        void animPipe
+      }
+    }
+
+    // C. Junction nodes, sparse pressure loggers, and PRV inlets
+    for (const node of parsedNetwork.nodes) {
+      const inFocusedZone = zoneScope === 'ALL' || node.dmaId === zoneScope
+      const isSelected = selectedAssetId === node.id
+      const dropVal = node.dmaId === activeZone ? sensorDrops[node.id] : undefined
+      const highDrop = leakActive && typeof dropVal === 'number' && dropVal > 0.35
+
+      const inspectNode = () => {
+        onInspectRef.current({
+          kind: 'node',
+          id: node.id,
+          dmaId: node.dmaId,
+          dmaName: dmaNameMap[node.dmaId] ?? node.dmaId,
+          title: node.isInlet
+            ? `PRV Inlet · ${dmaNameMap[node.dmaId] ?? node.dmaId}`
+            : node.isSensor
+              ? `Pressure Sensor ${node.id}`
+              : `Junction ${node.id}`,
+          subtitle: node.isTail
+            ? `Critical Tail Pressure Point · ${dmaNameMap[node.dmaId] ?? node.dmaId}`
+            : node.isSensor
+              ? `5-min sparse pressure logger in ${dmaNameMap[node.dmaId] ?? node.dmaId}`
+              : `Distribution junction in ${dmaNameMap[node.dmaId] ?? node.dmaId}`,
+          isSensor: node.isSensor,
+          isInlet: node.isInlet,
+          isTail: node.isTail,
+          pressureDropM: typeof dropVal === 'number' ? dropVal : undefined,
+          liveHeadM:
+            node.dmaId === activeZone
+              ? node.isInlet
+                ? currentInletP
+                : node.isTail
+                  ? currentTailP
+                  : undefined
+              : undefined,
+          latlon: node.latlng,
+        })
+      }
+
+      if (node.isInlet) {
+        const showHead = node.dmaId === activeZone && currentInletP > 0 && zoneScope !== 'ALL'
+        const html = `<div style="display:inline-flex;align-items:center;gap:4px;background:#0F1B33;color:#fff;border:2px solid #fff;border-radius:999px;padding:2px 7px;font-size:10px;font-weight:800;white-space:nowrap;box-shadow:0 3px 10px rgba(15,27,51,0.32);transform:translate(-85%,-115%);cursor:pointer;opacity:${inFocusedZone ? 1 : 0.45}">
+          <span style="width:6px;height:6px;border-radius:999px;background:#38BDF8"></span>
+          PRV${showHead ? ` · ${currentInletP.toFixed(1)}m` : ''}
+        </div>`
+        const m = L.marker(node.latlng, {
+          icon: L.divIcon({ className: 'pravah-leaflet-pin', html, iconSize: [0, 0] }),
+          zIndexOffset: 500,
+        }).addTo(nodeGroup)
+        m.bindTooltip(
+          `<div style="font-size:11.5px;line-height:1.35">
+            <strong>PRV Inlet · ${dmaNameMap[node.dmaId] ?? node.dmaId}</strong><br/>
+            <span style="color:#526582">${node.dmaId === activeZone && currentInletP > 0 ? `Inlet Head ${currentInletP.toFixed(1)} m` : 'Zone Pressure Regulator'}</span>
+          </div>`,
+          { direction: 'top', offset: [0, -8] }
+        )
+        m.on('click', inspectNode)
+      } else if (node.isSensor) {
+        const ringColor = highDrop ? '#E11D48' : isSelected ? '#0F1B33' : '#1479FF'
+        const tailBadge =
+          node.isTail && node.dmaId === activeZone
+            ? `<span style="position:absolute;top:16px;right:0;background:${highDrop ? '#E11D48' : '#0F1B33'};color:#fff;border-radius:999px;padding:1px 6px;font-size:9.5px;font-weight:800;box-shadow:0 2px 6px rgba(15,27,51,0.28);white-space:nowrap">Tail ${currentTailP.toFixed(1)}m</span>`
+            : ''
+        const html = `<div style="position:relative;display:inline-flex;align-items:center;transform:translate(-7px,-7px);cursor:pointer;opacity:${inFocusedZone ? 1 : 0.4}">
+          <span style="width:14px;height:14px;border-radius:999px;background:#fff;border:3px solid ${ringColor};box-shadow:0 2px 6px rgba(15,27,51,0.28);display:inline-block"></span>
+          ${tailBadge}
+        </div>`
+        const m = L.marker(node.latlng, {
+          icon: L.divIcon({ className: 'pravah-leaflet-pin', html, iconSize: [0, 0] }),
+          zIndexOffset: node.isTail ? 600 : 400,
+        }).addTo(nodeGroup)
+        m.bindTooltip(
+          `<div style="font-size:11.5px;line-height:1.35">
+            <strong>Sensor ${node.id}</strong>${node.isTail ? ' (Critical Tail)' : ''}<br/>
+            <span style="color:#526582">${dmaNameMap[node.dmaId] ?? node.dmaId}${typeof dropVal === 'number' ? ` · ΔP ${dropVal.toFixed(2)} m` : ''}</span>
+          </div>`,
+          { direction: 'top', offset: [0, -8] }
+        )
+        m.on('click', inspectNode)
+      } else {
+        const dot = L.circleMarker(node.latlng, {
+          renderer: svgRenderer,
+          radius: isSelected ? 6 : 3.5,
+          color: isSelected ? '#0F1B33' : '#FFFFFF',
+          weight: 1.5,
+          fillColor: isSelected ? '#1479FF' : '#94A3B8',
+          fillOpacity: inFocusedZone ? 0.9 : 0.28,
+        }).addTo(nodeGroup)
+        dot.on('click', inspectNode)
+      }
+    }
+
+    // D. Pulsing Google-Maps-style Leak Hotspots (#1 and #2)
+    const resolveCentroid = (pts: [number, number][]): [number, number] | null => {
+      if (pts.length === 0) return null
+      return [
+        pts.reduce((s, p) => s + p[0], 0) / pts.length,
+        pts.reduce((s, p) => s + p[1], 0) / pts.length,
+      ]
+    }
+
+    const finalTop1 = top1Point ?? resolveCentroid(top1AreaPts)
+    const finalTop2 = top2Point ?? resolveCentroid(top2AreaPts)
+
+    if (leakActive && finalTop1) {
+      const areaLabel = formatAreaLabel(top1AreaId).replace(' Sector', '')
+      const html = `<div style="position:relative;transform:translate(-50%,-50%);cursor:pointer;display:flex;flex-direction:column;align-items:center">
+        <div style="position:relative;width:30px;height:30px;display:flex;align-items:center;justify-content:center">
+          <span class="gm-ping-ring" style="position:absolute;inset:-6px;border-radius:999px;background:rgba(225,29,72,0.34)"></span>
+          <span style="position:relative;width:24px;height:24px;border-radius:999px;background:#E11D48;border:2.5px solid #fff;color:#fff;font-size:10.5px;font-weight:900;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 12px rgba(225,29,72,0.45)">#1</span>
+        </div>
+        <span style="margin-top:3px;background:#E11D48;color:#fff;border:1.5px solid #fff;border-radius:999px;padding:1.5px 7px;font-size:10px;font-weight:800;white-space:nowrap;box-shadow:0 3px 8px rgba(15,27,51,0.28)">
+          Leak · ${areaLabel}
+        </span>
+      </div>`
+      const pin = L.marker(finalTop1, {
+        icon: L.divIcon({ className: 'pravah-leaflet-pin', html, iconSize: [0, 0] }),
+        zIndexOffset: 950,
+      }).addTo(hotspotGroup)
+      pin.on('click', () => {
+        onInspectRef.current({
+          kind: 'pipe',
+          id: top1PipeId || top1AreaId,
+          dmaId: activeZone,
+          dmaName: dmaNameMap[activeZone] ?? activeZone,
+          title: `${formatAreaLabel(top1AreaId)} · Suspect #1`,
+          subtitle: `Highest leak probability branch in ${dmaNameMap[activeZone] ?? activeZone}`,
+          areaId: top1AreaId,
+          suspectRank: 1,
+          estLossLDay: activeEvent?.pravah_est_leak_volume_l_day,
+          estLossLHr: activeEvent?.pravah_est_leak_rate_lph,
+          similarityPct: activeEvent ? Math.round(activeEvent.pravah_top1_cosine * 100) : undefined,
+          latlon: finalTop1,
+        })
+      })
+    }
+
+    if (leakActive && finalTop2) {
+      const areaLabel = formatAreaLabel(top2AreaId).replace(' Sector', '')
+      const showSubPill = zoneScope !== 'ALL'
+      const html = `<div style="position:relative;transform:translate(-50%,-50%);cursor:pointer;display:flex;flex-direction:column;align-items:center">
+        <span style="width:20px;height:20px;border-radius:999px;background:#D97706;border:2px solid #fff;color:#fff;font-size:9.5px;font-weight:900;display:flex;align-items:center;justify-content:center;box-shadow:0 3px 8px rgba(217,119,6,0.4)">#2</span>
+        ${showSubPill ? `<span style="margin-top:2px;background:#FFFBEB;color:#9A5200;border:1px solid #F59E0B;border-radius:999px;padding:1px 6px;font-size:9.5px;font-weight:800;white-space:nowrap;box-shadow:0 2px 6px rgba(15,27,51,0.18)">${areaLabel}</span>` : ''}
+      </div>`
+      const pin2 = L.marker(finalTop2, {
+        icon: L.divIcon({ className: 'pravah-leaflet-pin', html, iconSize: [0, 0] }),
+        zIndexOffset: 850,
+      }).addTo(hotspotGroup)
+      pin2.on('click', () => {
+        onInspectRef.current({
+          kind: 'pipe',
+          id: top2PipeId || top2AreaId,
+          dmaId: activeZone,
+          dmaName: dmaNameMap[activeZone] ?? activeZone,
+          title: `${formatAreaLabel(top2AreaId)} · Suspect #2`,
+          subtitle: `Secondary inspection branch in ${dmaNameMap[activeZone] ?? activeZone}`,
+          areaId: top2AreaId,
+          suspectRank: 2,
+          latlon: finalTop2,
+        })
+      })
+    }
+  }, [
+    mapReady,
+    theme,
+    parsedNetwork,
+    zoneScope,
+    activeZone,
+    currentPhase,
+    leakActive,
+    top1AreaId,
+    top2AreaId,
+    top1PipeId,
+    top2PipeId,
+    sensorDrops,
+    currentInletP,
+    currentTailP,
+    selectedAssetId,
+    bundle.localized_events,
+    dmaNameMap,
+  ])
+
+  const phaseMeta = PHASE_HUD[currentPhase] ?? PHASE_HUD.OFF_EMPTY
 
   return (
-    <div className="panel flex min-w-0 flex-col overflow-hidden">
-      {/* Structured Map Header Bar — Clean Layer Toggles, Zero Overlap on Mobile */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2.5">
-        <div className="flex min-w-0 items-center gap-2">
-          <span className="truncate text-xs font-bold text-[#0B1F3A]">
-            Network Schematic
-          </span>
-          <span className="hidden font-mono-num text-xs text-[#64748B] sm:inline">
-            · {bundle.dataset_summary.num_dmas} DMAs · {bundle.dataset_summary.num_pressure_sensors}/
-            {bundle.dataset_summary.num_demand_junctions} sensors
-          </span>
-        </div>
+    <div
+      className={cn(
+        'relative w-full overflow-hidden rounded-[22px] border border-[#DCE7F7] bg-[#EAF2FC] shadow-[0_12px_30px_-14px_rgba(18,72,160,0.14)]',
+        theme === 'dark' ? 'gis-dark-canvas' : 'gis-daylight-canvas',
+        heightClassName
+      )}
+    >
+      {/* Leaflet Live Map Container */}
+      <div
+        ref={containerRef}
+        aria-label="Interactive real-time municipal water distribution map"
+        className="relative z-0 h-full w-full"
+      />
 
-        <div className="flex flex-wrap items-center gap-1.5">
-          {[
-            { key: 'Zones', active: showZones, toggle: () => setShowZones((v) => !v) },
-            { key: 'Flow', active: showFlow, toggle: () => setShowFlow((v) => !v) },
-            { key: 'Sensors', active: showSensors, toggle: () => setShowSensors((v) => !v) },
-            { key: 'Labels', active: showLabels, toggle: () => setShowLabels((v) => !v) },
-          ].map((layer) => (
+      {/* Top Google-Maps-Style District Jump Pills & Live Telemetry HUD */}
+      <div className="pointer-events-none absolute left-3 right-3 top-3 z-10 flex flex-col items-start justify-between gap-2 sm:flex-row sm:items-start">
+        <div className="pointer-events-auto flex max-w-full flex-nowrap items-center gap-1 overflow-x-auto rounded-2xl border border-white/85 bg-white/94 p-1 shadow-[0_6px_20px_-6px_rgba(15,27,51,0.18)] backdrop-blur-md">
+          <button
+            type="button"
+            onClick={() => onSelectZone('ALL')}
+            className={cn(
+              'shrink-0 whitespace-nowrap rounded-xl px-2.5 py-1 text-[11px] font-bold transition-all',
+              zoneScope === 'ALL'
+                ? 'bg-[#1479FF] text-white shadow-xs'
+                : 'text-[#425470] hover:bg-[#F2F6FC] hover:text-[#0F1B33]'
+            )}
+          >
+            All City
+          </button>
+          {dmaList.map((d) => (
             <button
-              key={layer.key}
+              key={d.dma_id}
               type="button"
-              aria-pressed={layer.active}
-              onClick={layer.toggle}
+              onClick={() => onSelectZone(d.dma_id as ZoneScope)}
               className={cn(
-                'rounded-md border px-2 py-0.5 text-[11px] font-semibold transition-colors',
-                layer.active
-                  ? 'border-[#0369A1] bg-[#E0F2FE] text-[#0369A1]'
-                  : 'border-[#CBD5E1] bg-white text-[#64748B] hover:text-[#0B1F3A]'
+                'shrink-0 whitespace-nowrap rounded-xl px-2.5 py-1 text-[11px] font-bold transition-all',
+                zoneScope === d.dma_id
+                  ? 'bg-[#1479FF] text-white shadow-xs'
+                  : 'text-[#425470] hover:bg-[#F2F6FC] hover:text-[#0F1B33]'
               )}
             >
-              {layer.key}
+              {d.name}
             </button>
           ))}
-          {headerExtra}
+          {headerExtra && <div className="ml-0.5 flex shrink-0 items-center">{headerExtra}</div>}
+        </div>
+
+        {/* Top-Right Live Telemetry Status HUD (Visible on both mobile & desktop) */}
+        <div className="pointer-events-auto inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-2xl border border-white/85 bg-white/94 px-2.5 py-1.5 text-[11px] shadow-[0_6px_20px_-6px_rgba(15,27,51,0.18)] backdrop-blur-md sm:gap-2.5 sm:px-3">
+          <span className="inline-flex items-center gap-1.5 font-bold text-[#0F1B33]">
+            <span
+              className="h-2 w-2 rounded-full"
+              style={{ backgroundColor: phaseMeta.dot }}
+            />
+            <span className={phaseMeta.text}>{phaseMeta.label}</span>
+          </span>
+          {(currentDate || currentTime) && (
+            <span className="border-l border-[#E3ECF7] pl-2.5 whitespace-nowrap font-mono-num font-bold text-[#425470]">
+              {currentDate ? `${currentDate} · ` : ''}
+              {currentTime ?? ''}
+            </span>
+          )}
+          {typeof currentFlowLps === 'number' && (
+            <span className="border-l border-[#E3ECF7] pl-2.5 font-mono-num font-extrabold text-[#1479FF]">
+              {currentFlowLps.toFixed(1)} L/s
+            </span>
+          )}
+          {isStreaming && (
+            <span className="inline-flex items-center gap-1 rounded-full bg-[#E8FBF3] px-2 py-0.5 text-[10px] font-extrabold text-[#059669]">
+              <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#10B981]" />
+              LIVE
+            </span>
+          )}
         </div>
       </div>
 
-      {/* Interactive Pan/Zoom Vector SVG Canvas */}
-      <div
-        ref={wrapRef}
-        onWheel={handleWheel}
-        onDoubleClick={() => zoomAt(1.28)}
-        onPointerDown={(e) => {
-          if ((e.target as HTMLElement).closest('[data-hit="true"]')) return
-          setDragging(true)
-          dragOrigin.current = { px: e.clientX, py: e.clientY, tx: cam.tx, ty: cam.ty }
-        }}
-        onPointerMove={(e) => {
-          if (!dragging) return
-          setCam((prev) => ({
-            ...prev,
-            tx: dragOrigin.current.tx + (e.clientX - dragOrigin.current.px),
-            ty: dragOrigin.current.ty + (e.clientY - dragOrigin.current.py),
-          }))
-        }}
-        onPointerUp={() => setDragging(false)}
-        onPointerLeave={() => setDragging(false)}
-        className={cn(
-          'gis-schematic-canvas relative w-full select-none overflow-hidden',
-          heightClassName,
-          dragging ? 'cursor-grabbing' : 'cursor-grab'
-        )}
-      >
-        <svg
-          className="block h-full w-full"
-          role="img"
-          aria-label="Interactive municipal water network topology map"
-        >
-          <g
-            transform={`translate(${cam.tx.toFixed(1)}, ${cam.ty.toFixed(1)}) scale(${cam.scale.toFixed(4)})`}
-          >
-            {/* DMA Boundary Polygons */}
-            {showZones &&
-              zoneHulls.map((hull) => {
-                const isSelected = hull.dmaId === activeZone
-                const st = ZONE_STYLE[hull.dmaId] ?? ZONE_STYLE['DMA-1']
-                return (
-                  <g key={hull.dmaId}>
-                    <path
-                      d={hull.pathD}
-                      fill={isSelected ? st.activeFill : st.fill}
-                      stroke={isSelected ? st.activeStroke : st.stroke}
-                      strokeWidth={(isSelected ? 1.8 : 1.2) * inv}
-                      strokeDasharray={isSelected ? undefined : `${6 * inv} ${4 * inv}`}
-                      data-hit="true"
-                      className="cursor-pointer"
-                      onClick={() => onSelectZone(hull.dmaId)}
-                    />
-                    {showLabels && (
-                      <text
-                        x={hull.labelX}
-                        y={hull.labelY}
-                        textAnchor="middle"
-                        fill={isSelected ? '#0B1F3A' : '#64748B'}
-                        fontSize={12.5 * inv}
-                        fontWeight={700}
-                        fontFamily="Inter, sans-serif"
-                        style={{ pointerEvents: 'none' }}
-                      >
-                        {hull.dmaId} · {hull.name}
-                      </text>
-                    )}
-                  </g>
-                )
-              })}
+      {/* Bottom-Left Map Theme Switcher (Streets | Satellite | Dark) + Legend */}
+      <div className="pointer-events-none absolute bottom-3 left-3 z-10 flex flex-wrap items-center gap-2">
+        <div className="pointer-events-auto inline-flex items-center gap-0.5 rounded-2xl border border-white/80 bg-white/92 p-1 shadow-[0_6px_20px_-6px_rgba(15,27,51,0.18)] backdrop-blur-md">
+          {(['streets', 'satellite', 'dark'] as MapTheme[]).map((mode) => (
+            <button
+              key={mode}
+              type="button"
+              onClick={() => setTheme(mode)}
+              className={cn(
+                'rounded-xl px-2.5 py-1 text-[11px] font-bold capitalize transition-all',
+                theme === mode
+                  ? 'bg-[#0F1B33] text-white shadow-xs'
+                  : 'text-[#425470] hover:bg-[#F2F6FC] hover:text-[#0F1B33]'
+              )}
+            >
+              {mode}
+            </button>
+          ))}
+        </div>
 
-            {/* Pipe Segments */}
-            {pipes.map((p) => {
-              const isSelectedZone = p.dmaId === activeZone
-              const isTop1 =
-                leakActive && isSelectedZone && top1AreaId !== '' && p.areaId === top1AreaId
-              const isTop2 =
-                leakActive && isSelectedZone && top2AreaId !== '' && p.areaId === top2AreaId
-              const isHovered = hoveredPipeId === p.id
-              const isPicked = selectedAssetId === p.id
-              const isActiveFlow =
-                isSelectedZone &&
-                (currentPhase === 'FILLING_SURGE' || currentPhase === 'PRESSURIZED')
-
-              const diamScale = p.isFeeder ? 1.3 : p.diameterMm >= 120 ? 1.12 : 0.92
-              const baseWidth =
-                (isTop1
-                  ? p.id === top1PipeId
-                    ? 6
-                    : 4.8
-                  : isTop2
-                    ? 4.4
-                    : isSelectedZone
-                      ? 3.6 * diamScale
-                      : 2.2 * diamScale) * inv
-
-              const innerColor = isTop1
-                ? '#DC2626'
-                : isTop2
-                  ? '#D97706'
-                  : isSelectedZone
-                    ? currentPhase === 'OFF_EMPTY'
-                      ? '#94A3B8'
-                      : '#0369A1'
-                    : '#CBD5E1'
-
-              return (
-                <g
-                  key={p.id}
-                  data-hit="true"
-                  className="cursor-pointer"
-                  onMouseEnter={() => setHoveredPipeId(p.id)}
-                  onMouseLeave={() => setHoveredPipeId(null)}
-                  onClick={() =>
-                    onInspect({
-                      kind: 'pipe',
-                      id: p.id,
-                      dmaId: p.dmaId,
-                      areaId: p.areaId,
-                      properties: p.props,
-                    })
-                  }
-                >
-                  <line
-                    x1={p.x1}
-                    y1={p.y1}
-                    x2={p.x2}
-                    y2={p.y2}
-                    stroke="transparent"
-                    strokeWidth={18 * inv}
-                  />
-                  {isTop1 && (
-                    <line
-                      x1={p.x1}
-                      y1={p.y1}
-                      x2={p.x2}
-                      y2={p.y2}
-                      stroke="#DC2626"
-                      strokeWidth={13 * inv}
-                      strokeLinecap="round"
-                      className="leak-highlight-pulse"
-                    />
-                  )}
-                  {isTop2 && (
-                    <line
-                      x1={p.x1}
-                      y1={p.y1}
-                      x2={p.x2}
-                      y2={p.y2}
-                      stroke="#D97706"
-                      strokeWidth={10 * inv}
-                      strokeOpacity={0.2}
-                      strokeLinecap="round"
-                    />
-                  )}
-                  {isPicked && (
-                    <line
-                      x1={p.x1}
-                      y1={p.y1}
-                      x2={p.x2}
-                      y2={p.y2}
-                      stroke="#0B1F3A"
-                      strokeWidth={baseWidth + 5 * inv}
-                      strokeOpacity={0.28}
-                      strokeLinecap="round"
-                    />
-                  )}
-                  <line
-                    x1={p.x1}
-                    y1={p.y1}
-                    x2={p.x2}
-                    y2={p.y2}
-                    stroke="#FFFFFF"
-                    strokeWidth={baseWidth + 2.2 * inv}
-                    strokeLinecap="round"
-                    strokeOpacity={isSelectedZone ? 0.94 : 0.6}
-                  />
-                  <line
-                    x1={p.x1}
-                    y1={p.y1}
-                    x2={p.x2}
-                    y2={p.y2}
-                    stroke={isHovered || isPicked ? '#0B1F3A' : innerColor}
-                    strokeWidth={isHovered || isPicked ? baseWidth * 1.28 : baseWidth}
-                    strokeOpacity={isSelectedZone ? 0.98 : 0.72}
-                    strokeLinecap="round"
-                  />
-                  {showFlow && isActiveFlow && !p.isFeeder && (
-                    <line
-                      x1={p.x1}
-                      y1={p.y1}
-                      x2={p.x2}
-                      y2={p.y2}
-                      stroke={
-                        isTop1
-                          ? '#FEE2E2'
-                          : isTop2
-                            ? '#FEF3C7'
-                            : currentPhase === 'FILLING_SURGE'
-                              ? '#FEF3C7'
-                              : '#BAE6FD'
-                      }
-                      strokeWidth={1.7 * inv}
-                      strokeLinecap="round"
-                      className={flowAnimClass}
-                    />
-                  )}
-                </g>
-              )
-            })}
-
-            {/* Valves, Sparse Pressure Loggers, and Unmonitored Junctions */}
-            {nodes.map((n) => {
-              const isSelectedZone = n.dmaId === activeZone
-              const pDrop = sensorDrops[n.id] ?? 0
-              const isHovered = hoveredNodeId === n.id
-              const isPicked = selectedAssetId === n.id
-
-              if (n.isInlet) {
-                const sz = 11.5 * inv
-                return (
-                  <g
-                    key={n.id}
-                    data-hit="true"
-                    className="cursor-pointer"
-                    onMouseEnter={() => setHoveredNodeId(n.id)}
-                    onMouseLeave={() => setHoveredNodeId(null)}
-                    onClick={() =>
-                      onInspect({
-                        kind: 'node',
-                        id: n.id,
-                        dmaId: n.dmaId,
-                        properties: { ...n.props, live_pressure_m: currentInletP },
-                      })
-                    }
-                  >
-                    <g transform={`translate(${n.x}, ${n.y}) rotate(45)`}>
-                      <rect
-                        x={-sz / 2}
-                        y={-sz / 2}
-                        width={sz}
-                        height={sz}
-                        rx={2.5 * inv}
-                        fill={isSelectedZone ? '#0B1F3A' : '#94A3B8'}
-                        stroke="#FFFFFF"
-                        strokeWidth={2 * inv}
-                      />
-                    </g>
-                    {showLabels && isSelectedZone && zoneScope !== 'ALL' && (
-                      <g transform={`translate(${n.x}, ${n.y - 22 * inv})`} style={{ pointerEvents: 'none' }}>
-                        <rect
-                          x={-20 * inv}
-                          y={-9 * inv}
-                          width={40 * inv}
-                          height={16 * inv}
-                          rx={4 * inv}
-                          fill="#FFFFFF"
-                          stroke="#CBD5E1"
-                          strokeWidth={1 * inv}
-                        />
-                        <text
-                          x={0}
-                          y={2.5 * inv}
-                          textAnchor="middle"
-                          fill="#0B1F3A"
-                          fontSize={10 * inv}
-                          fontWeight={700}
-                          fontFamily="JetBrains Mono, monospace"
-                        >
-                          PRV
-                        </text>
-                      </g>
-                    )}
-                  </g>
-                )
-              }
-
-              if (n.isSensor && showSensors) {
-                const ringColor =
-                  leakActive && isSelectedZone && pDrop >= 0.75
-                    ? '#DC2626'
-                    : leakActive && isSelectedZone && pDrop >= 0.35
-                      ? '#D97706'
-                      : '#0369A1'
-                const rOuter = (isSelectedZone ? (isHovered || isPicked ? 10 : 7.8) : 5.2) * inv
-                const estP = n.isTail
-                  ? currentTailP
-                  : Math.max(0, currentInletP - (3.2 + Math.max(0, pDrop)))
-                return (
-                  <g
-                    key={n.id}
-                    data-hit="true"
-                    className="cursor-pointer"
-                    onMouseEnter={() => setHoveredNodeId(n.id)}
-                    onMouseLeave={() => setHoveredNodeId(null)}
-                    onClick={() =>
-                      onInspect({
-                        kind: 'node',
-                        id: n.id,
-                        dmaId: n.dmaId,
-                        properties: {
-                          ...n.props,
-                          live_pressure_m:
-                            currentPhase === 'OFF_EMPTY' ? 0 : Number(estP.toFixed(1)),
-                          pressure_drop_m: pDrop,
-                        },
-                      })
-                    }
-                  >
-                    <circle
-                      cx={n.x}
-                      cy={n.y}
-                      r={rOuter}
-                      fill="#FFFFFF"
-                      stroke={isPicked ? '#0B1F3A' : ringColor}
-                      strokeWidth={2.5 * inv}
-                      strokeOpacity={isSelectedZone ? 1 : 0.55}
-                    />
-                    <circle
-                      cx={n.x}
-                      cy={n.y}
-                      r={3 * inv}
-                      fill={ringColor}
-                      fillOpacity={isSelectedZone ? 1 : 0.55}
-                    />
-                    {isSelectedZone && (isHovered || (showLabels && n.isTail)) && (
-                      <g
-                        transform={`translate(${n.x - 42 * inv}, ${n.y + 18 * inv})`}
-                        style={{ pointerEvents: 'none' }}
-                      >
-                        <rect
-                          x={0}
-                          y={-9 * inv}
-                          width={84 * inv}
-                          height={18 * inv}
-                          rx={5 * inv}
-                          fill="#FFFFFF"
-                          stroke="#CBD5E1"
-                          strokeWidth={1.1 * inv}
-                        />
-                        <text
-                          x={42 * inv}
-                          y={3 * inv}
-                          textAnchor="middle"
-                          fill="#0B1F3A"
-                          fontSize={10 * inv}
-                          fontWeight={600}
-                          fontFamily="JetBrains Mono, monospace"
-                        >
-                          {n.isTail ? 'Tail' : n.id.split('_')[1]} {currentPhase === 'OFF_EMPTY' ? '0.0m' : `${estP.toFixed(1)}m`}
-                        </text>
-                      </g>
-                    )}
-                  </g>
-                )
-              }
-
-              return (
-                <circle
-                  key={n.id}
-                  cx={n.x}
-                  cy={n.y}
-                  r={(isHovered || isPicked ? 5.2 : 3.2) * inv}
-                  fill={isHovered || isPicked ? '#0B1F3A' : isSelectedZone ? '#64748B' : '#CBD5E1'}
-                  stroke="#FFFFFF"
-                  strokeWidth={1.1 * inv}
-                  data-hit="true"
-                  className="cursor-pointer"
-                  onMouseEnter={() => setHoveredNodeId(n.id)}
-                  onMouseLeave={() => setHoveredNodeId(null)}
-                  onClick={() =>
-                    onInspect({
-                      kind: 'node',
-                      id: n.id,
-                      dmaId: n.dmaId,
-                      properties: n.props,
-                    })
-                  }
-                />
-              )
-            })}
-
-            {/* Ranked Leak Sector Callouts (readable, non-overlapping) */}
-            {showLabels && top1Callout && (
-              <g
-                transform={`translate(${top1Callout.x}, ${top1Callout.y - 24 * inv})`}
-                style={{ pointerEvents: 'none' }}
-              >
-                <rect
-                  x={-72 * inv}
-                  y={-11.5 * inv}
-                  width={144 * inv}
-                  height={21 * inv}
-                  rx={6 * inv}
-                  fill="#B91C1C"
-                  stroke="#FFFFFF"
-                  strokeWidth={1.5 * inv}
-                />
-                <text
-                  x={0}
-                  y={2.5 * inv}
-                  textAnchor="middle"
-                  fill="#FFFFFF"
-                  fontSize={10.5 * inv}
-                  fontWeight={700}
-                  fontFamily="Inter, sans-serif"
-                >
-                  #1 · {top1Callout.label.replace(' Sector', '')}
-                </text>
-              </g>
-            )}
-
-            {showLabels && top2Callout && (
-              <g
-                transform={`translate(${top2Callout.x}, ${top2Callout.y + 22 * inv})`}
-                style={{ pointerEvents: 'none' }}
-              >
-                <rect
-                  x={-68 * inv}
-                  y={-10.5 * inv}
-                  width={136 * inv}
-                  height={19.5 * inv}
-                  rx={6 * inv}
-                  fill="#FFFBEB"
-                  stroke="#D97706"
-                  strokeWidth={1.3 * inv}
-                />
-                <text
-                  x={0}
-                  y={2.5 * inv}
-                  textAnchor="middle"
-                  fill="#92400E"
-                  fontSize={10 * inv}
-                  fontWeight={700}
-                  fontFamily="Inter, sans-serif"
-                >
-                  #2 · {top2Callout.label.replace(' Sector', '')}
-                </text>
-              </g>
-            )}
-          </g>
-        </svg>
-      </div>
-
-      {/* Structured Map Footer Bar — Legend + Pan/Zoom Controls (never collides on mobile) */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2">
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-medium text-[#475569]">
-          <span className="flex items-center gap-1.5">
-            <span className="inline-block h-2 w-2 rotate-45 bg-[#0B1F3A]" />
-            PRV
+        <div className="pointer-events-auto hidden items-center gap-3 rounded-2xl border border-white/80 bg-white/92 px-3 py-1.5 text-[11px] font-semibold text-[#425470] shadow-[0_6px_20px_-6px_rgba(15,27,51,0.18)] backdrop-blur-md md:inline-flex">
+          <span className="inline-flex items-center gap-1.5">
+            <span className="h-1 w-3.5 rounded-full bg-[#1479FF]" />
+            Water Pipe
           </span>
-          <span className="flex items-center gap-1.5">
-            <span className="inline-block h-2.5 w-2.5 rounded-full border-2 border-[#0369A1] bg-white" />
-            Logger
+          <span className="inline-flex items-center gap-1.5">
+            <span className="h-2.5 w-2.5 rounded-full border-2 border-[#1479FF] bg-white" />
+            Pressure Sensor
           </span>
-          <span className="flex items-center gap-1.5">
-            <span className="inline-block h-1 w-3 rounded bg-[#0369A1]" />
-            Flow
-          </span>
-          <span className="flex items-center gap-1.5">
-            <span className="inline-block h-1 w-3 rounded bg-[#DC2626]" />
+          <span className="inline-flex items-center gap-1.5">
+            <span className="h-2.5 w-2.5 rounded-full bg-[#E11D48]" />
             #1 Leak
           </span>
-          <span className="flex items-center gap-1.5">
-            <span className="inline-block h-1 w-3 rounded bg-[#D97706]" />
-            #2 Suspect
-          </span>
         </div>
+      </div>
 
-        <div className="flex items-center gap-1">
-          <button
-            type="button"
-            onClick={() => zoomAt(1.25)}
-            className="rounded border border-[#CBD5E1] bg-white p-1 text-[#334155] transition-colors hover:bg-[#F1F5F9]"
-            title="Zoom in"
-            aria-label="Zoom in"
-          >
-            <Plus className="h-3.5 w-3.5" />
-          </button>
-          <button
-            type="button"
-            onClick={() => zoomAt(0.8)}
-            className="rounded border border-[#CBD5E1] bg-white p-1 text-[#334155] transition-colors hover:bg-[#F1F5F9]"
-            title="Zoom out"
-            aria-label="Zoom out"
-          >
-            <Minus className="h-3.5 w-3.5" />
-          </button>
-          <button
-            type="button"
-            onClick={() => fitToScope(zoneScope)}
-            className="inline-flex items-center gap-1 rounded border border-[#CBD5E1] bg-white px-2 py-1 text-[11px] font-semibold text-[#0369A1] transition-colors hover:bg-[#F0F9FF]"
-            title="Fit selected zone"
-          >
-            <LocateFixed className="h-3 w-3" />
-            Fit
-          </button>
-        </div>
+      {/* Bottom-Right Google-Maps-Style Zoom & Recenter Stack */}
+      <div className="pointer-events-auto absolute bottom-3 right-3 z-10 flex flex-col items-center overflow-hidden rounded-2xl border border-white/80 bg-white/92 shadow-[0_6px_20px_-6px_rgba(15,27,51,0.18)] backdrop-blur-md">
+        <button
+          type="button"
+          aria-label="Zoom in map"
+          onClick={() => mapRef.current?.zoomIn(0.75)}
+          className="flex h-8 w-8 items-center justify-center text-[#0F1B33] transition-colors hover:bg-[#EAF3FF] hover:text-[#1479FF]"
+        >
+          <Plus className="h-4 w-4" />
+        </button>
+        <div className="h-px w-5 bg-[#E3ECF7]" />
+        <button
+          type="button"
+          aria-label="Zoom out map"
+          onClick={() => mapRef.current?.zoomOut(0.75)}
+          className="flex h-8 w-8 items-center justify-center text-[#0F1B33] transition-colors hover:bg-[#EAF3FF] hover:text-[#1479FF]"
+        >
+          <Minus className="h-4 w-4" />
+        </button>
+        <div className="h-px w-5 bg-[#E3ECF7]" />
+        <button
+          type="button"
+          aria-label="Fit network to view"
+          title={`Recenter map (z${zoomDisplay})`}
+          onClick={handleFitView}
+          className="flex h-8 w-8 items-center justify-center text-[#1479FF] transition-colors hover:bg-[#EAF3FF]"
+        >
+          <LocateFixed className="h-4 w-4" />
+        </button>
       </div>
     </div>
   )

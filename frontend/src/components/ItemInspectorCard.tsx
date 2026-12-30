@@ -1,194 +1,224 @@
 import * as Dialog from '@radix-ui/react-dialog'
 import { X } from 'lucide-react'
-import { StatusBadge, formatAreaLabel } from './ui/Primitives'
-import type { InspectedItem } from '../store/usePravahStore'
-import type { LocalizedEvent, TestCycleRecord } from '../types/pravah'
-
-interface ItemInspectorCardProps {
-  item: InspectedItem | null
-  zoneName: string
-  onClose: () => void
-  activeRecord: TestCycleRecord | undefined
-  localizedEvent: LocalizedEvent | undefined
-  leakActive: boolean
-}
+import type { InspectableAsset } from './WaterGridMap'
+import { StatusBadge } from './ui/Primitives'
 
 export function ItemInspectorCard({
-  item,
-  zoneName,
+  asset,
   onClose,
-  activeRecord,
-  localizedEvent,
-  leakActive,
-}: ItemInspectorCardProps) {
-  const p = item?.properties ?? {}
-  const isPipe = item?.kind === 'pipe'
-  const isSameZone = activeRecord?.dma_id === item?.dmaId
-  const rankedArea =
-    item && isPipe && leakActive && isSameZone
-      ? localizedEvent?.ranked_areas.find((a) => a.area_id === item.areaId)
-      : undefined
-  const isTop1 = Boolean(rankedArea?.rank === 1)
-  const isTop2 = Boolean(rankedArea?.rank === 2)
+}: {
+  asset: InspectableAsset | null
+  onClose: () => void
+}) {
+  const headerGradient =
+    asset?.suspectRank === 1
+      ? 'linear-gradient(135deg, #FF4D6D 0%, #E11D48 100%)'
+      : asset?.suspectRank === 2
+        ? 'linear-gradient(135deg, #F59E0B 0%, #D97706 100%)'
+        : 'linear-gradient(135deg, #1479FF 0%, #005CE6 100%)'
 
   return (
-    <Dialog.Root open={Boolean(item)} onOpenChange={(open) => !open && onClose()}>
-      {item && (
+    <Dialog.Root open={Boolean(asset)} onOpenChange={(open) => !open && onClose()}>
+      {asset && (
         <Dialog.Portal>
-          <Dialog.Overlay className="fixed inset-0 z-50 bg-[#0B1F3A]/20" />
-          <Dialog.Content className="fixed bottom-3 right-3 top-3 z-50 flex w-[min(372px,calc(100vw-24px))] flex-col overflow-hidden rounded-xl border border-[#CBD5E1] bg-white shadow-xl focus:outline-none">
-            <div className="flex items-start justify-between gap-3 border-b border-[#E2E8F0] bg-[#F8FAFC] px-5 py-4">
-              <div className="min-w-0">
-                <div className="truncate text-xs font-medium text-[#64748B]">
-                  {item.dmaId} · {zoneName}
+          <Dialog.Overlay className="fixed inset-0 z-50 bg-[#0F1B33]/35 backdrop-blur-[2px]" />
+          <Dialog.Content className="fixed bottom-4 right-4 top-4 z-50 flex w-[min(calc(100vw-2rem),400px)] flex-col overflow-hidden rounded-3xl border border-[#DCE7F7] bg-white shadow-2xl focus:outline-none">
+            {/* Vibrant Cobalt / Semantic Header */}
+            <div className="px-5 py-4 text-white" style={{ background: headerGradient }}>
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="font-mono-num text-[10.5px] font-bold uppercase tracking-wider text-white/85">
+                    {asset.kind === 'pipe'
+                      ? asset.suspectRank === 1
+                        ? 'Primary Suspect Conduit'
+                        : asset.suspectRank === 2
+                          ? 'Secondary Suspect Conduit'
+                          : 'Distribution Conduit'
+                      : asset.isInlet
+                        ? 'Inlet Control Valve (PRV)'
+                        : asset.isSensor
+                          ? 'Sparse Pressure Logger'
+                          : 'Unmonitored Junction'}
+                  </div>
+                  <Dialog.Title className="font-display mt-1 text-lg font-extrabold text-white">
+                    {asset.title}
+                  </Dialog.Title>
+                  <Dialog.Description className="mt-0.5 font-mono-num text-xs text-white/85">
+                    {asset.dmaId} · {asset.dmaName} · ID {asset.id}
+                  </Dialog.Description>
                 </div>
-                <Dialog.Title className="mt-0.5 truncate text-base font-bold text-[#0B1F3A]">
-                  {isPipe ? formatAreaLabel(item.areaId ?? 'Main Feeder') : 'Network Junction'}
-                </Dialog.Title>
-                <Dialog.Description className="mt-0.5 font-mono-num text-xs text-[#64748B]">
-                  Asset ID: {item.id}
-                </Dialog.Description>
-              </div>
-              <Dialog.Close asChild>
                 <button
                   type="button"
-                  className="rounded-md p-1.5 text-[#64748B] transition-colors hover:bg-[#E2E8F0] hover:text-[#0B1F3A]"
-                  aria-label="Close asset inspector"
+                  onClick={onClose}
+                  aria-label="Close inspector"
+                  className="rounded-full bg-white/15 p-1.5 text-white transition-colors hover:bg-white/25"
                 >
                   <X className="h-4 w-4" />
                 </button>
-              </Dialog.Close>
+              </div>
             </div>
 
-            <div className="flex-1 divide-y divide-[#E2E8F0] overflow-y-auto px-5 text-sm">
-              {isPipe ? (
-                <>
-                  <div className="flex items-center justify-between py-4">
-                    <span className="text-xs font-semibold text-[#64748B]">Inspection Status</span>
-                    <StatusBadge tone={isTop1 ? 'crit' : isTop2 ? 'warn' : 'ok'} dot>
-                      {isTop1 ? '#1 Primary Suspect' : isTop2 ? '#2 Secondary Suspect' : 'Nominal'}
-                    </StatusBadge>
+            {/* Structured Hydraulic Properties */}
+            <div className="flex-1 space-y-5 overflow-y-auto p-5 text-xs">
+              <div className="flex items-center justify-between border-b border-[#EDF3FA] pb-3">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-[#788AA4]">
+                  Status
+                </span>
+                {asset.suspectRank === 1 ? (
+                  <StatusBadge tone="crit" dot>
+                    #1 Primary Suspect
+                  </StatusBadge>
+                ) : asset.suspectRank === 2 ? (
+                  <StatusBadge tone="warn" dot>
+                    #2 Check Next
+                  </StatusBadge>
+                ) : asset.isSensor ? (
+                  <StatusBadge tone="water" dot>
+                    Active Pressure Logger
+                  </StatusBadge>
+                ) : (
+                  <StatusBadge tone="neutral">Standard Network Asset</StatusBadge>
+                )}
+              </div>
+
+              <div>
+                <div className="mb-2.5 text-[11px] font-extrabold uppercase tracking-wider text-[#1479FF]">
+                  Hydraulic Properties
+                </div>
+                <dl className="divide-y divide-[#EDF3FA] rounded-2xl border border-[#E6EEF8] bg-[#FAFDFE] px-3.5">
+                  <div className="flex justify-between py-2.5">
+                    <dt className="text-[#647896]">
+                      {asset.kind === 'pipe' ? 'Pipe Identifier' : 'Node Identifier'}
+                    </dt>
+                    <dd className="font-mono-num font-bold text-[#0F1B33]">{asset.id}</dd>
                   </div>
 
-                  <dl className="divide-y divide-[#F1F5F9] py-1 text-[13px]">
-                    <div className="flex justify-between py-2.5">
-                      <dt className="text-[#64748B]">Pipe Identifier</dt>
-                      <dd className="font-mono-num font-semibold text-[#0B1F3A]">{item.id}</dd>
-                    </div>
-                    <div className="flex justify-between py-2.5">
-                      <dt className="text-[#64748B]">Diameter</dt>
-                      <dd className="font-mono-num font-semibold text-[#0B1F3A]">
-                        {p.diameter_mm ? `${String(p.diameter_mm)} mm` : '200 mm'}
-                      </dd>
-                    </div>
-                    <div className="flex justify-between py-2.5">
-                      <dt className="text-[#64748B]">Segment Length</dt>
-                      <dd className="font-mono-num font-semibold text-[#0B1F3A]">
-                        {p.length_m ? `${String(p.length_m)} m` : 'Inlet Feeder'}
-                      </dd>
-                    </div>
-                    <div className="flex justify-between py-2.5">
-                      <dt className="text-[#64748B]">Material</dt>
-                      <dd className="font-semibold text-[#0B1F3A]">
-                        {String(p.material ?? 'Ductile Iron')}
-                      </dd>
-                    </div>
-                    <div className="flex justify-between py-2.5">
-                      <dt className="text-[#64748B]">District Sector</dt>
-                      <dd className="font-semibold text-[#0B1F3A]">
-                        {formatAreaLabel(item.areaId ?? '')}
-                      </dd>
-                    </div>
-                  </dl>
-
-                  {(isTop1 || isTop2) && activeRecord && (
-                    <div className="py-4">
-                      <div className="text-xs font-semibold text-[#64748B]">
-                        Estimated Zone Loss (Day {activeRecord.day_index})
+                  {asset.kind === 'pipe' ? (
+                    <>
+                      <div className="flex justify-between py-2.5">
+                        <dt className="text-[#647896]">Nominal Diameter</dt>
+                        <dd className="font-mono-num font-bold text-[#0F1B33]">
+                          {asset.diameterMm} mm
+                        </dd>
                       </div>
-                      <div className="mt-2.5 grid grid-cols-2 gap-3">
-                        <div className="panel-subtle px-3 py-2.5">
-                          <div className="text-xs text-[#64748B]">Hourly Rate</div>
-                          <div className="mt-0.5 font-mono-num text-base font-bold text-[#0B1F3A]">
-                            {Math.round(activeRecord.pravah_est_leak_rate_lph).toLocaleString()} L/hr
-                          </div>
-                        </div>
-                        <div className="rounded-lg border border-[#FECACA] bg-[#FEF2F2] px-3 py-2.5">
-                          <div className="text-xs text-[#B91C1C]">Daily Loss</div>
-                          <div className="mt-0.5 font-mono-num text-base font-bold text-[#B91C1C]">
-                            {Math.round(activeRecord.pravah_est_leak_volume_l_day).toLocaleString()}{' '}
-                            L/d
-                          </div>
-                        </div>
+                      <div className="flex justify-between py-2.5">
+                        <dt className="text-[#647896]">Segment Length</dt>
+                        <dd className="font-mono-num font-bold text-[#0F1B33]">
+                          {asset.lengthM} m
+                        </dd>
                       </div>
-                      {rankedArea && (
-                        <div className="mt-2.5 font-mono-num text-xs text-[#64748B]">
-                          Sensitivity match rank #{rankedArea.rank} · cosine{' '}
-                          {rankedArea.cosine_similarity.toFixed(3)}
+                      <div className="flex justify-between py-2.5">
+                        <dt className="text-[#647896]">Material</dt>
+                        <dd className="font-mono-num font-bold text-[#0F1B33]">
+                          {asset.material ?? 'DI'}
+                        </dd>
+                      </div>
+                      <div className="flex justify-between py-2.5">
+                        <dt className="text-[#647896]">District Sector</dt>
+                        <dd className="font-bold text-[#0F1B33]">{asset.title}</dd>
+                      </div>
+                      {asset.latlon && (
+                        <div className="flex justify-between py-2.5">
+                          <dt className="text-[#647896]">GPS Coordinates</dt>
+                          <dd className="font-mono-num font-semibold text-[#425470]">
+                            {asset.latlon[0].toFixed(5)}°N, {asset.latlon[1].toFixed(5)}°E
+                          </dd>
                         </div>
                       )}
+                    </>
+                  ) : (
+                    <>
+                      <div className="flex justify-between py-2.5">
+                        <dt className="text-[#647896]">Instrumentation</dt>
+                        <dd className="font-bold text-[#0F1B33]">
+                          {asset.isInlet
+                            ? 'Flow Meter + PRV'
+                            : asset.isSensor
+                              ? 'Pressure Logger (5-min)'
+                              : 'Unmonitored'}
+                        </dd>
+                      </div>
+                      {typeof asset.liveHeadM === 'number' && (
+                        <div className="flex justify-between py-2.5">
+                          <dt className="text-[#647896]">Current Node Head</dt>
+                          <dd className="font-mono-num font-bold text-[#1479FF]">
+                            {asset.liveHeadM.toFixed(1)} m
+                          </dd>
+                        </div>
+                      )}
+                      {typeof asset.pressureDropM === 'number' && asset.isSensor && (
+                        <div className="flex justify-between py-2.5">
+                          <dt className="text-[#647896]">Residual Drop (ΔP)</dt>
+                          <dd
+                            className={`font-mono-num font-bold ${
+                              asset.pressureDropM > 0.35 ? 'text-[#E11D48]' : 'text-[#059669]'
+                            }`}
+                          >
+                            {asset.pressureDropM.toFixed(2)} m
+                          </dd>
+                        </div>
+                      )}
+                      {asset.latlon && (
+                        <div className="flex justify-between py-2.5">
+                          <dt className="text-[#647896]">GPS Coordinates</dt>
+                          <dd className="font-mono-num font-semibold text-[#425470]">
+                            {asset.latlon[0].toFixed(5)}°N, {asset.latlon[1].toFixed(5)}°E
+                          </dd>
+                        </div>
+                      )}
+                    </>
+                  )}
+                </dl>
+              </div>
+
+              {asset.suspectRank && (
+                <div className="space-y-2.5">
+                  <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#1479FF]">
+                    Localization &amp; Volume Evidence
+                  </div>
+                  <div className="grid grid-cols-2 gap-2.5">
+                    {typeof asset.estLossLHr === 'number' && (
+                      <div className="rounded-2xl border border-[#DCE7F7] bg-[#F5F9FF] p-3">
+                        <div className="text-[11px] font-semibold text-[#647896]">Est. Leak Rate</div>
+                        <div className="mt-1 font-mono-num text-[15px] font-extrabold text-[#0F1B33]">
+                          {Math.round(asset.estLossLHr).toLocaleString()} L/hr
+                        </div>
+                      </div>
+                    )}
+                    {typeof asset.estLossLDay === 'number' && (
+                      <div className="rounded-2xl border border-[#FECDD3] bg-[#FFF1F2] p-3">
+                        <div className="text-[11px] font-semibold text-[#9F1239]">
+                          Est. Daily Loss
+                        </div>
+                        <div className="mt-1 font-mono-num text-[15px] font-extrabold text-[#E11D48]">
+                          {Math.round(asset.estLossLDay).toLocaleString()} L/day
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                  {typeof asset.similarityPct === 'number' && (
+                    <div className="rounded-2xl border border-[#E6EEF8] bg-[#FAFDFE] p-3">
+                      <div className="flex justify-between text-[11px]">
+                        <span className="font-semibold text-[#526582]">
+                          Cosine Match Rank #{asset.suspectRank}
+                        </span>
+                        <span className="font-mono-num font-bold text-[#0F1B33]">
+                          {asset.similarityPct.toFixed(1)}%
+                        </span>
+                      </div>
+                      <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-[#E5EFFB]">
+                        <div
+                          className={`h-full rounded-full ${
+                            asset.suspectRank === 1
+                              ? 'bg-gradient-to-r from-[#FF4D6D] to-[#E11D48]'
+                              : 'bg-gradient-to-r from-[#FBBF24] to-[#D97706]'
+                          }`}
+                          style={{ width: `${Math.min(100, Math.round(asset.similarityPct))}%` }}
+                        />
+                      </div>
                     </div>
                   )}
-                </>
-              ) : (
-                <>
-                  <div className="flex items-center justify-between py-4">
-                    <span className="text-xs font-semibold text-[#64748B]">Asset Role</span>
-                    <StatusBadge tone={p.is_pressure_sensor ? 'info' : 'neutral'}>
-                      {p.is_inlet
-                        ? 'PRV Inlet Valve'
-                        : p.is_critical_tail
-                          ? 'Critical Tail Logger'
-                          : p.is_pressure_sensor
-                            ? 'Pressure Logger'
-                            : 'Unmonitored Junction'}
-                    </StatusBadge>
-                  </div>
-
-                  <dl className="divide-y divide-[#F1F5F9] py-1 text-[13px]">
-                    <div className="flex justify-between py-2.5">
-                      <dt className="text-[#64748B]">Node Identifier</dt>
-                      <dd className="font-mono-num font-semibold text-[#0B1F3A]">{item.id}</dd>
-                    </div>
-                    <div className="flex justify-between py-2.5">
-                      <dt className="text-[#64748B]">Instrumentation</dt>
-                      <dd className="font-semibold text-[#0B1F3A]">
-                        {p.is_pressure_sensor ? '5-min Pressure Logger' : 'None (sparse grid)'}
-                      </dd>
-                    </div>
-                    <div className="flex justify-between py-2.5">
-                      <dt className="text-[#64748B]">Elevation</dt>
-                      <dd className="font-mono-num font-semibold text-[#0B1F3A]">
-                        {Number(p.elevation_m ?? 10).toFixed(1)} m
-                      </dd>
-                    </div>
-                    {typeof p.live_pressure_m === 'number' && (
-                      <div className="flex justify-between py-2.5">
-                        <dt className="text-[#64748B]">Cycle Head</dt>
-                        <dd className="font-mono-num font-bold text-[#0369A1]">
-                          {Number(p.live_pressure_m).toFixed(1)} m
-                        </dd>
-                      </div>
-                    )}
-                    {typeof p.pressure_drop_m === 'number' && (
-                      <div className="flex justify-between py-2.5">
-                        <dt className="text-[#64748B]">Residual ΔP</dt>
-                        <dd
-                          className={`font-mono-num font-bold ${
-                            Number(p.pressure_drop_m) >= 0.75
-                              ? 'text-[#B91C1C]'
-                              : Number(p.pressure_drop_m) >= 0.35
-                                ? 'text-[#B45309]'
-                                : 'text-[#047857]'
-                          }`}
-                        >
-                          {Number(p.pressure_drop_m) >= 0 ? '+' : ''}
-                          {Number(p.pressure_drop_m).toFixed(2)} m
-                        </dd>
-                      </div>
-                    )}
-                  </dl>
-                </>
+                </div>
               )}
             </div>
           </Dialog.Content>

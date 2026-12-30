@@ -10,7 +10,7 @@ interface EChartBoxProps {
 
 /**
  * Responsive HiDPI Apache ECharts container with ResizeObserver and reduced-motion awareness.
- * Strictly constrained to `min-w-0 max-w-full overflow-hidden` to prevent mobile horizontal overflow.
+ * Strictly constrained to prevent horizontal overflow on 360px/390px viewports.
  */
 export function EChartBox({
   option,

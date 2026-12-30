@@ -18,6 +18,12 @@ export default defineConfig({
           if (id.includes('node_modules/@tanstack')) {
             return 'table'
           }
+          if (id.includes('node_modules/framer-motion')) {
+            return 'motion'
+          }
+          if (id.includes('node_modules/leaflet')) {
+            return 'leaflet'
+          }
         },
       },
     },

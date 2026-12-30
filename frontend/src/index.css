@@ -1,90 +1,152 @@
 @import "tailwindcss";
 
 :root {
-  /* Light-First Industrial Water Intelligence Design Tokens */
-  --surface-canvas: #F4F6F9;
-  --surface-panel: #FFFFFF;
-  --surface-subtle: #F8FAFC;
-  --surface-muted: #EEF2F6;
+  /* Luminous Aqua Smart-Water Design Tokens */
+  --canvas: #f2f6fc;
+  --surface: #ffffff;
+  --surface-soft: #f6f9fe;
+  --surface-tint: #eaf3ff;
+  --border-soft: #e3ecf7;
+  --border-strong: #cddcf0;
 
-  --border-subtle: #E2E8F0;
-  --border-strong: #CBD5E1;
+  /* Typography Ink */
+  --ink-primary: #0f1b33;
+  --ink-secondary: #425470;
+  --ink-muted: #788aa4;
 
-  --ink-navy: #0B1F3A;
-  --ink-body: #334155;
-  --ink-muted: #64748B;
+  /* Signature Electric Water Accents */
+  --cobalt: #1479ff;
+  --cobalt-deep: #005ce6;
+  --aqua: #00b8f4;
+  --indigo: #4f5bff;
 
-  --accent-water: #0369A1;
-  --accent-water-hover: #075985;
-  --accent-cyan: #0891B2;
-  --accent-water-soft: #E0F2FE;
+  /* Semantic Status Colors */
+  --emerald: #10b981;
+  --emerald-deep: #059669;
+  --emerald-tint: #e8fbf3;
 
-  --status-ok: #047857;
-  --status-ok-bg: #ECFDF5;
-  --status-ok-border: #A7F3D0;
+  --amber: #f59e0b;
+  --amber-deep: #d97706;
+  --amber-tint: #fff6e6;
 
-  --status-warn: #B45309;
-  --status-warn-bg: #FFFBEB;
-  --status-warn-border: #FDE68A;
+  --rose: #f43f5e;
+  --rose-deep: #e11d48;
+  --rose-tint: #ffedf1;
 
-  --status-crit: #B91C1C;
-  --status-crit-bg: #FEF2F2;
-  --status-crit-border: #FECACA;
+  --shadow-card: 0 12px 30px -14px rgba(18, 72, 160, 0.12), 0 1px 3px rgba(15, 27, 51, 0.04);
+  --shadow-card-hover: 0 18px 38px -14px rgba(20, 121, 255, 0.18), 0 2px 6px rgba(15, 27, 51, 0.05);
+  --shadow-cobalt: 0 18px 36px -12px rgba(20, 121, 255, 0.42);
 }
 
-@layer base {
-  html,
-  body,
-  #root {
-    min-height: 100%;
-    max-width: 100%;
-    overflow-x: clip;
-    background-color: var(--surface-canvas);
-    color: var(--ink-navy);
-    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-    font-size: 14px;
-    line-height: 1.5;
-    -webkit-font-smoothing: antialiased;
-  }
-
-  .font-mono-num {
-    font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
-    font-variant-numeric: tabular-nums;
-  }
-
-  /* Accessible keyboard focus ring */
-  :focus-visible {
-    outline: 2px solid var(--accent-water);
-    outline-offset: 2px;
-  }
+html,
+body,
+#root {
+  min-height: 100%;
+  max-width: 100%;
+  overflow-x: clip;
+  background-color: var(--canvas);
+  color: var(--ink-primary);
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
-/* Restrained industrial panel elevation — crisp borders, subtle depth */
-.panel {
-  background-color: var(--surface-panel);
-  border: 1px solid var(--border-subtle);
-  border-radius: 12px;
-  box-shadow: 0 1px 2px rgba(11, 31, 58, 0.04);
+.font-display {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Display', sans-serif;
+  letter-spacing: -0.028em;
 }
 
-.panel-subtle {
-  background-color: var(--surface-subtle);
-  border: 1px solid var(--border-subtle);
-  border-radius: 10px;
+/* Unified Stripe / Linear-grade Tabular Sans Numerals (No clashing monospace) */
+.font-mono-num {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-variant-numeric: tabular-nums lining-nums;
+  font-feature-settings: "tnum" 1, "cv05" 1;
+  letter-spacing: -0.015em;
 }
 
-/* Precision light-first GIS engineering schematic grid */
-.gis-schematic-canvas {
-  background-color: #F9FBFD;
+/* Primary Floating White Smart-Water Cards */
+.aqua-card {
+  background-color: var(--surface);
+  border: 1px solid var(--border-soft);
+  border-radius: 22px;
+  box-shadow: var(--shadow-card);
+}
+
+.aqua-card-hover {
+  background-color: var(--surface);
+  border: 1px solid var(--border-soft);
+  border-radius: 22px;
+  box-shadow: var(--shadow-card);
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 180ms ease,
+    border-color 180ms ease;
+}
+
+.aqua-card-hover:hover {
+  transform: translateY(-2px);
+  border-color: #c5daf8;
+  box-shadow: var(--shadow-card-hover);
+}
+
+.aqua-inset {
+  background-color: var(--surface-soft);
+  border: 1px solid var(--border-soft);
+  border-radius: 16px;
+}
+
+/* Signature Cobalt Blue Highlight Card (Reference Image 1) */
+.cobalt-hero-card {
+  background: linear-gradient(155deg, #1a86ff 0%, #0d6efd 55%, #0052d9 100%);
+  border-radius: 24px;
+  box-shadow: var(--shadow-cobalt);
+  color: #ffffff;
+}
+
+.coral-hero-card {
+  background: linear-gradient(155deg, #ff4d6d 0%, #f43f5e 52%, #d81b48 100%);
+  border-radius: 24px;
+  box-shadow: 0 18px 36px -12px rgba(244, 63, 94, 0.42);
+  color: #ffffff;
+}
+
+.emerald-hero-card {
+  background: linear-gradient(155deg, #10b981 0%, #059669 58%, #047857 100%);
+  border-radius: 24px;
+  box-shadow: 0 18px 36px -12px rgba(16, 185, 129, 0.38);
+  color: #ffffff;
+}
+
+/* Iridescent Aquatic Wave Hero Banner (Reference Image 4) */
+.aquatic-hero-banner {
+  position: relative;
+  overflow: hidden;
+  border-radius: 26px;
+  background: linear-gradient(125deg, #e7f2ff 0%, #dcebff 42%, #e6e8ff 76%, #daf3ff 100%);
+  border: 1px solid #d4e4fb;
+  box-shadow: 0 16px 38px -18px rgba(20, 121, 255, 0.2);
+}
+
+/* Daylight & Midnight Vector GIS Map Canvases */
+.gis-daylight-canvas {
+  background-color: #f6faff;
   background-image:
-    linear-gradient(to right, rgba(11, 31, 58, 0.035) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(11, 31, 58, 0.035) 1px, transparent 1px),
-    radial-gradient(rgba(3, 105, 161, 0.14) 1px, transparent 1px);
-  background-size: 96px 96px, 96px 96px, 24px 24px;
+    linear-gradient(to right, rgba(20, 121, 255, 0.055) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(20, 121, 255, 0.055) 1px, transparent 1px),
+    radial-gradient(circle at 1px 1px, rgba(20, 121, 255, 0.16) 1px, transparent 0);
+  background-size: 64px 64px, 64px 64px, 16px 16px;
 }
 
-/* Subtle flow telemetry dashes */
-@keyframes pipeFlowDash {
+.gis-dark-canvas {
+  background-color: #07162a;
+  background-image:
+    linear-gradient(to right, rgba(56, 189, 248, 0.065) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(56, 189, 248, 0.065) 1px, transparent 1px),
+    radial-gradient(circle at 1px 1px, rgba(56, 189, 248, 0.16) 1px, transparent 0);
+  background-size: 64px 64px, 64px 64px, 16px 16px;
+}
+
+/* Animated Water Flow Conduits */
+@keyframes flowDash {
   from {
     stroke-dashoffset: 32;
   }
@@ -94,53 +156,149 @@
 }
 
 .flow-dash-steady {
-  stroke-dasharray: 5 11;
-  animation: pipeFlowDash 1.6s linear infinite;
+  stroke-dasharray: 8 8;
+  animation: flowDash 1.05s linear infinite;
 }
 
 .flow-dash-surge {
-  stroke-dasharray: 7 9;
-  animation: pipeFlowDash 0.85s linear infinite;
+  stroke-dasharray: 10 6;
+  animation: flowDash 0.6s linear infinite;
 }
 
-@keyframes leakPulse {
-  0%, 100% {
-    opacity: 0.42;
+/* Concentric Radar Hotspot Pulse (Reference Image 2) */
+@keyframes hotspotPulse {
+  0% {
+    opacity: 0.72;
+    transform: scale(0.92);
   }
   50% {
-    opacity: 0.16;
+    opacity: 0.34;
+    transform: scale(1.08);
+  }
+  100% {
+    opacity: 0.72;
+    transform: scale(0.92);
   }
 }
 
-.leak-highlight-pulse {
-  animation: leakPulse 2s ease-in-out infinite;
+.hotspot-pulse {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: hotspotPulse 2.4s ease-in-out infinite;
 }
 
-/* Respect user reduced-motion preferences */
-@media (prefers-reduced-motion: reduce) {
-  .flow-dash-steady,
-  .flow-dash-surge,
-  .leak-highlight-pulse {
-    animation: none !important;
+/* Liquid Cylinder Wave Animation (Reference Image 5) */
+@keyframes liquidWaveShift {
+  0% {
+    transform: translateX(0);
   }
-
-  *,
-  *::before,
-  *::after {
-    scroll-behavior: auto !important;
+  100% {
+    transform: translateX(-50%);
   }
 }
 
+.liquid-wave-front {
+  animation: liquidWaveShift 4.2s linear infinite;
+}
+
+.liquid-wave-back {
+  animation: liquidWaveShift 6.4s linear infinite reverse;
+}
+
+/* Accessible Focus Ring */
+:focus-visible {
+  outline: 2px solid var(--cobalt);
+  outline-offset: 2px;
+}
+
+/* Clean Scrollbars */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
 }
-
 ::-webkit-scrollbar-track {
   background: transparent;
 }
-
 ::-webkit-scrollbar-thumb {
-  background: #CBD5E1;
+  background: rgba(120, 138, 164, 0.35);
   border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(20, 121, 255, 0.55);
+}
+
+/* Google-Maps-style pulsing leak pin & MapLibre chrome polish */
+@keyframes gmPing {
+  0% {
+    transform: scale(0.85);
+    opacity: 0.75;
+  }
+  70% {
+    transform: scale(1.9);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1.9);
+    opacity: 0;
+  }
+}
+
+.gm-ping-ring {
+  animation: gmPing 2s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+
+.leaflet-container {
+  isolation: isolate;
+  z-index: 1;
+  font-family: 'Inter', -apple-system, sans-serif;
+  background-color: #eaf2fc;
+}
+
+.gis-dark-canvas .leaflet-container {
+  background-color: #0b1324;
+}
+
+.pravah-leaflet-pin {
+  background: transparent !important;
+  border: none !important;
+}
+
+.leaflet-control-attribution {
+  font-size: 9.5px !important;
+  background: rgba(255, 255, 255, 0.78) !important;
+  border-radius: 999px !important;
+  padding: 1px 8px !important;
+  margin: 0 46px 10px 8px !important;
+  color: #526582 !important;
+  box-shadow: 0 2px 6px rgba(15, 27, 51, 0.08) !important;
+}
+
+.leaflet-tooltip {
+  border-radius: 12px !important;
+  padding: 6px 10px !important;
+  box-shadow: 0 10px 24px -6px rgba(15, 27, 51, 0.22) !important;
+  border: 1px solid #dce7f7 !important;
+  color: #0f1b33 !important;
+  font-family: 'Inter', -apple-system, sans-serif !important;
+}
+
+.leaflet-popup-content-wrapper {
+  border-radius: 14px !important;
+  box-shadow: 0 14px 32px -8px rgba(15, 27, 51, 0.24) !important;
+  border: 1px solid #dce7f7 !important;
+}
+
+/* Strict Reduced-Motion Support */
+@media (prefers-reduced-motion: reduce) {
+  .flow-dash-steady,
+  .flow-dash-surge,
+  .hotspot-pulse,
+  .gm-ping-ring,
+  .liquid-wave-front,
+  .liquid-wave-back {
+    animation: none !important;
+  }
+  .aqua-card-hover:hover {
+    transform: none !important;
+  }
 }

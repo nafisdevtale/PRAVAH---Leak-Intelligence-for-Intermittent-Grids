@@ -1,138 +1,147 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import * as echarts from 'echarts'
-import { AlertCircle, Info, RefreshCw, RotateCcw } from 'lucide-react'
+import {
+  AlertCircle,
+  AlertTriangle,
+  ChevronLeft,
+  ChevronRight,
+  Droplets,
+  Info,
+  RefreshCw,
+  RotateCcw,
+  ShieldCheck,
+} from 'lucide-react'
+import type { DemoBundle, PrvRecommendation, PrvSimulationResult } from '../types/pravah'
+import { computeFavadClientSide, simulatePrvSetpoint } from '../lib/api'
+import { cn } from '../lib/cn'
 import { EChartBox } from '../components/charts/EChartBox'
 import {
-  KpiTile,
+  AnimatedMetric,
+  MotionCard,
   PrecisionSlider,
+  SectionHeader,
   StatusBadge,
   TechnicalDetails,
 } from '../components/ui/Primitives'
-import { computeFavadClientSide, simulatePrvSetpoint } from '../lib/api'
-import { cn } from '../lib/cn'
-import type { DemoBundle, PrvRecommendation, PrvSimulationResult } from '../types/pravah'
-
-interface PressureControlViewProps {
-  bundle: DemoBundle
-  apiBaseUrl: string | null
-}
+import { RadialDialGauge } from '../components/ui/WaterWidgets'
 
 interface ZoneSimState {
   loading: boolean
-  source: 'precomputed' | 'live_api' | 'offline_snapshot'
+  source: 'precomputed' | 'live' | 'snapshot'
   result: PrvSimulationResult | null
   error: string | null
 }
 
-function safetyBadgeMeta(state: ZoneSimState) {
-  if (state.error || !state.result) {
-    return { label: 'Unverified (API Error)', tone: 'crit' as const }
-  }
-  const s = state.result.safety_status
-  if (s === 'UNSAFE_TAIL_PRESSURE_VIOLATION') {
-    return { label: 'Unsafe · Below 12.0 m', tone: 'crit' as const }
-  }
-  if (s === 'SAFE_TIGHT_MARGIN') {
-    return { label: 'Safe · Tight Margin', tone: 'warn' as const }
-  }
-  return { label: 'Safe · Optimal', tone: 'ok' as const }
-}
+const DEBOUNCE_MS = 260
 
-export function PressureControlView({ bundle, apiBaseUrl }: PressureControlViewProps) {
+export function PressureControlView({
+  bundle,
+  apiBaseUrl,
+}: {
+  bundle: DemoBundle
+  apiBaseUrl: string | null
+}) {
   const recs = bundle.prv_recommendations
 
-  const [setpoints, setSetpoints] = useState<Record<string, number>>(() =>
-    Object.fromEntries(recs.map((r) => [r.dma_id, r.recommended_prv_setpoint_m]))
-  )
+  const [setpoints, setSetpoints] = useState<Record<string, number>>(() => {
+    const init: Record<string, number> = {}
+    for (const r of recs) init[r.dma_id] = r.recommended_prv_setpoint_m
+    return init
+  })
 
-  const [simStates, setSimStates] = useState<Record<string, ZoneSimState>>(() =>
-    Object.fromEntries(
-      recs.map((r) => [
-        r.dma_id,
-        {
-          loading: false,
-          source: 'precomputed',
-          result: computeFavadClientSide(r, r.recommended_prv_setpoint_m, 12.0),
-          error: null,
-        },
-      ])
-    )
-  )
+  const [simStates, setSimStates] = useState<Record<string, ZoneSimState>>(() => {
+    const init: Record<string, ZoneSimState> = {}
+    for (const r of recs) {
+      init[r.dma_id] = {
+        loading: false,
+        source: 'precomputed',
+        result: computeFavadClientSide(r, r.recommended_prv_setpoint_m, 12.0),
+        error: null,
+      }
+    }
+    return init
+  })
 
   const timersRef = useRef<Record<string, number>>({})
   const controllersRef = useRef<Record<string, AbortController>>({})
 
   useEffect(() => {
+    const timers = timersRef.current
+    const ctrls = controllersRef.current
     return () => {
-      Object.values(timersRef.current).forEach((t) => window.clearTimeout(t))
-      Object.values(controllersRef.current).forEach((c) => c.abort())
+      Object.values(timers).forEach((id) => window.clearTimeout(id))
+      Object.values(ctrls).forEach((c) => c.abort())
     }
   }, [])
 
   const runSimulation = useCallback(
-    (rec: PrvRecommendation, targetVal: number) => {
-      const dmaId = rec.dma_id
-      if (timersRef.current[dmaId]) {
-        window.clearTimeout(timersRef.current[dmaId])
-      }
-      controllersRef.current[dmaId]?.abort()
+    async (rec: PrvRecommendation, targetSp: number) => {
+      controllersRef.current[rec.dma_id]?.abort()
+      const ctrl = new AbortController()
+      controllersRef.current[rec.dma_id] = ctrl
 
-      // Offline snapshot mode: evaluate immediately using verified analytical FAVAD formula
-      if (apiBaseUrl === null) {
+      setSimStates((prev) => ({
+        ...prev,
+        [rec.dma_id]: { ...prev[rec.dma_id], loading: true, error: null },
+      }))
+
+      const outcome = await simulatePrvSetpoint(apiBaseUrl, rec, targetSp, 12.0, ctrl.signal)
+      if (ctrl.signal.aborted) return
+
+      if (outcome.ok) {
         setSimStates((prev) => ({
           ...prev,
-          [dmaId]: {
+          [rec.dma_id]: {
             loading: false,
-            source: 'offline_snapshot',
-            result: computeFavadClientSide(rec, targetVal, 12.0),
+            source: outcome.source === 'live_api' ? 'live' : 'snapshot',
+            result: outcome.result,
             error: null,
           },
         }))
-        return
+      } else {
+        setSimStates((prev) => ({
+          ...prev,
+          [rec.dma_id]: {
+            loading: false,
+            source: 'live',
+            result: null,
+            error: outcome.error,
+          },
+        }))
       }
-
-      // Live API mode: debounce 180ms and call POST /api/v1/prv-advisor/simulate
-      setSimStates((prev) => ({
-        ...prev,
-        [dmaId]: { ...prev[dmaId], loading: true, error: null },
-      }))
-
-      timersRef.current[dmaId] = window.setTimeout(async () => {
-        const controller = new AbortController()
-        controllersRef.current[dmaId] = controller
-        const outcome = await simulatePrvSetpoint(apiBaseUrl, rec, targetVal, 12.0, controller.signal)
-        if (!outcome.ok && outcome.aborted) return
-
-        if (outcome.ok) {
-          setSimStates((prev) => ({
-            ...prev,
-            [dmaId]: {
-              loading: false,
-              source: outcome.source,
-              result: outcome.result,
-              error: null,
-            },
-          }))
-        } else {
-          // Never invent safety status when live simulation endpoint fails
-          setSimStates((prev) => ({
-            ...prev,
-            [dmaId]: {
-              loading: false,
-              source: 'live_api',
-              result: null,
-              error: outcome.error,
-            },
-          }))
-        }
-      }, 180)
     },
     [apiBaseUrl]
   )
 
-  const handleSetpointChange = (rec: PrvRecommendation, val: number) => {
-    setSetpoints((prev) => ({ ...prev, [rec.dma_id]: val }))
-    runSimulation(rec, val)
+  const handleSetpointChange = (rec: PrvRecommendation, rawVal: number) => {
+    const clamped = Math.max(16.0, Math.min(rec.current_prv_setpoint_m, Number(rawVal.toFixed(2))))
+    setSetpoints((prev) => ({ ...prev, [rec.dma_id]: clamped }))
+
+    if (timersRef.current[rec.dma_id]) {
+      window.clearTimeout(timersRef.current[rec.dma_id])
+    }
+
+    if (Math.abs(clamped - rec.recommended_prv_setpoint_m) < 0.005) {
+      controllersRef.current[rec.dma_id]?.abort()
+      setSimStates((prev) => ({
+        ...prev,
+        [rec.dma_id]: {
+          loading: false,
+          source: 'precomputed',
+          result: computeFavadClientSide(rec, rec.recommended_prv_setpoint_m, 12.0),
+          error: null,
+        },
+      }))
+      return
+    }
+
+    setSimStates((prev) => ({
+      ...prev,
+      [rec.dma_id]: { ...prev[rec.dma_id], loading: true, error: null },
+    }))
+    timersRef.current[rec.dma_id] = window.setTimeout(() => {
+      void runSimulation(rec, clamped)
+    }, DEBOUNCE_MS)
   }
 
   const handleResetZone = (rec: PrvRecommendation) => {
@@ -168,15 +177,12 @@ export function PressureControlView({ bundle, apiBaseUrl }: PressureControlViewP
   ).length
   const errorCount = recs.filter((r) => Boolean(simStates[r.dma_id]?.error)).length
 
-  const chartOption: echarts.EChartsOption = useMemo(() => {
+  // Chart 1: Capsule Head Profile Comparison
+  const headProfileOption: echarts.EChartsOption = useMemo(() => {
     const labels = recs.map((r) => r.dma_id)
     const currVals = recs.map((r) => r.current_prv_setpoint_m)
     const targetVals = recs.map((r) => setpoints[r.dma_id] ?? r.recommended_prv_setpoint_m)
-    const tailVals = recs.map((r) => {
-      const st = simStates[r.dma_id]
-      if (!st?.result) return null
-      return st.result.projected_min_tail_pressure_m
-    })
+    const tailVals = recs.map((r) => simStates[r.dma_id]?.result?.projected_min_tail_pressure_m ?? null)
 
     return {
       backgroundColor: '#FFFFFF',
@@ -184,74 +190,79 @@ export function PressureControlView({ bundle, apiBaseUrl }: PressureControlViewP
         trigger: 'axis',
         axisPointer: { type: 'shadow' },
         backgroundColor: '#FFFFFF',
-        borderColor: '#CBD5E1',
-        textStyle: { color: '#0B1F3A', fontFamily: 'JetBrains Mono, monospace', fontSize: 12 },
+        borderColor: '#DCE7F7',
+        borderWidth: 1,
+        textStyle: { color: '#0F1B33', fontFamily: 'Inter, sans-serif', fontSize: 12 },
+        extraCssText: 'border-radius: 14px; box-shadow: 0 12px 28px rgba(15, 27, 51, 0.14);',
       },
-      legend: {
-        top: 0,
-        left: 0,
-        textStyle: { color: '#475569', fontSize: 12, fontWeight: 500 },
-      },
-      grid: { top: 44, left: 46, right: 16, bottom: 28 },
+      legend: { top: 0, left: 0, icon: 'circle', textStyle: { color: '#425470', fontSize: 12, fontWeight: 600 } },
+      grid: { top: 44, left: 46, right: 86, bottom: 28 },
       xAxis: {
         type: 'category',
         data: labels,
-        axisLabel: { color: '#334155', fontSize: 12, fontWeight: 600 },
-        axisLine: { lineStyle: { color: '#CBD5E1' } },
+        axisLabel: { color: '#0F1B33', fontSize: 12, fontWeight: 700 },
+        axisLine: { lineStyle: { color: '#DCE7F7' } },
       },
       yAxis: {
         type: 'value',
         max: 38,
         axisLabel: {
-          color: '#64748B',
+          color: '#788AA4',
           formatter: '{value} m',
-          fontFamily: 'JetBrains Mono, monospace',
+          fontFamily: 'Inter, sans-serif',
           fontSize: 11,
         },
-        splitLine: { lineStyle: { color: '#F1F5F9' } },
+        splitLine: { lineStyle: { color: '#EEF3FA' } },
       },
       series: [
         {
           name: 'Current PRV',
           type: 'bar',
-          barMaxWidth: 28,
-          itemStyle: { color: '#94A3B8', borderRadius: [5, 5, 0, 0] },
+          barMaxWidth: 24,
+          itemStyle: { color: '#CBD9EC', borderRadius: [8, 8, 0, 0] },
           data: currVals,
         },
         {
           name: 'Target PRV',
           type: 'bar',
-          barMaxWidth: 28,
-          itemStyle: { color: '#0369A1', borderRadius: [5, 5, 0, 0] },
+          barMaxWidth: 24,
+          itemStyle: {
+            color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+              { offset: 0, color: '#00B8F4' },
+              { offset: 1, color: '#1479FF' },
+            ]),
+            borderRadius: [8, 8, 0, 0],
+          },
           data: targetVals,
         },
         {
           name: 'Projected Tail Head',
           type: 'bar',
-          barMaxWidth: 28,
-          // Explicit series color ensures legend swatch is emerald green (not ECharts default purple)
-          itemStyle: { color: '#059669', borderRadius: [5, 5, 0, 0] },
+          barMaxWidth: 24,
+          itemStyle: { color: '#10B981', borderRadius: [8, 8, 0, 0] },
           data: tailVals.map((v) =>
             v === null
               ? null
               : {
                   value: v,
                   itemStyle: {
-                    color: v < 12 ? '#DC2626' : '#059669',
-                    borderRadius: [5, 5, 0, 0],
+                    color: v < 12 ? '#F43F5E' : '#10B981',
+                    borderRadius: [8, 8, 0, 0],
                   },
                 }
           ),
           markLine: {
             silent: true,
             symbol: 'none',
-            lineStyle: { color: '#DC2626', type: 'dashed', width: 1.5 },
+            lineStyle: { color: '#E11D48', type: 'dashed', width: 1.8 },
             label: {
-              formatter: '12.0 m min floor',
-              position: 'insideEndTop',
-              color: '#B91C1C',
+              formatter: '12.0 m floor',
+              position: 'end',
+              distance: 6,
+              color: '#E11D48',
               fontSize: 11,
-              fontWeight: 600,
+              fontWeight: 700,
+              fontFamily: 'Inter, sans-serif',
             },
             data: [{ yAxis: 12 }],
           },
@@ -260,314 +271,410 @@ export function PressureControlView({ bundle, apiBaseUrl }: PressureControlViewP
     }
   }, [recs, setpoints, simStates])
 
+  // Chart 2: Smooth Multi-Spline FAVAD Response Curves (Reference Image 3 style)
+  const favadCurveOption: echarts.EChartsOption = useMemo(() => {
+    const deltas = [0, 2, 4, 6, 8, 10, 12]
+    const colors = ['#1479FF', '#00B8F4', '#10B981']
+    return {
+      backgroundColor: '#FFFFFF',
+      tooltip: {
+        trigger: 'axis',
+        backgroundColor: '#FFFFFF',
+        borderColor: '#DCE7F7',
+        borderWidth: 1,
+        textStyle: { color: '#0F1B33', fontFamily: 'Inter, sans-serif', fontSize: 12 },
+        extraCssText: 'border-radius: 14px; box-shadow: 0 12px 28px rgba(15, 27, 51, 0.14);',
+      },
+      legend: { top: 0, left: 0, icon: 'circle', textStyle: { color: '#425470', fontSize: 12, fontWeight: 600 } },
+      grid: { top: 44, left: 48, right: 20, bottom: 28 },
+      xAxis: {
+        type: 'category',
+        data: deltas.map((d) => `-${d} m`),
+        axisLabel: { color: '#526582', fontFamily: 'Inter, sans-serif', fontSize: 11 },
+        axisLine: { lineStyle: { color: '#DCE7F7' } },
+      },
+      yAxis: {
+        type: 'value',
+        max: 55,
+        axisLabel: {
+          color: '#788AA4',
+          formatter: '{value}%',
+          fontFamily: 'Inter, sans-serif',
+          fontSize: 11,
+        },
+        splitLine: { lineStyle: { color: '#EEF3FA' } },
+      },
+      series: recs.map((r, idx) => ({
+        name: `${r.dma_id} (N₁=${r.favad_n1.toFixed(2)})`,
+        type: 'line',
+        smooth: 0.35,
+        symbolSize: 7,
+        lineStyle: { width: 2.8, color: colors[idx % colors.length] },
+        itemStyle: { color: colors[idx % colors.length] },
+        data: deltas.map((d) => {
+          const pNew = Math.max(12, r.current_prv_setpoint_m - d)
+          const cut = (1 - Math.pow(pNew / r.current_prv_setpoint_m, r.favad_n1)) * 100
+          return Number(cut.toFixed(1))
+        }),
+      })),
+    }
+  }, [recs])
+
   return (
     <div className="space-y-5">
-      {/* Advisory Boundary Disclaimer + Mode Indicator */}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#BAE6FD] bg-[#F0F9FF] px-4 py-2.5 text-xs text-[#075985]">
-        <span className="inline-flex items-center gap-2 font-medium">
-          <Info className="h-4 w-4 shrink-0 text-[#0369A1]" />
-          Advisory FAVAD hydraulic simulation only — does not actuate or control physical utility valves.
-        </span>
-        <span className="font-mono-num font-semibold">
-          {apiBaseUrl !== null
-            ? 'POST /api/v1/prv-advisor/simulate (debounced)'
-            : 'Offline Snapshot · Analytical FAVAD Formula'}
-        </span>
-      </div>
+      <SectionHeader
+        eyebrow="Water Conservation"
+        title="Save Water by Lowering Pipe Pressure"
+        description="Gently dial down inlet valve pressure to slow leaks right away—while keeping upstairs tap pressure safely at or above 12.0 m."
+      />
 
-      {/* Compact Summary KPIs */}
-      <div className="grid grid-cols-2 gap-3.5 xl:grid-cols-4">
-        <KpiTile
-          label="Verified Safe Savings"
-          value={Math.round(totalSavedLDay).toLocaleString()}
-          unit="L/day"
-          context={`${verifiedSafeList.length} of ${recs.length} DMAs meeting ≥ 12.0 m`}
-          tone="ok"
+      {/* Bold Emerald-to-Cobalt Savings Hero Banner */}
+      <MotionCard className="relative overflow-hidden rounded-[26px] p-5 text-white shadow-lg sm:p-6">
+        <div
+          className="absolute inset-0"
+          style={{ background: 'linear-gradient(130deg, #1479FF 0%, #0EA5E9 55%, #10B981 100%)' }}
         />
-        <KpiTile
-          label="Projected Monthly Recovery"
-          value={Math.round(totalSavedM3Mo).toLocaleString()}
-          unit="m³/mo"
-          context="30-day FAVAD scaling estimate"
-          tone="info"
-        />
-        <KpiTile
-          label="Service Pressure Floor"
-          value="12.0"
-          unit="m"
-          context="Minimum allowable tail-end head"
-        />
-        <KpiTile
-          label="Safety Violations / Errors"
-          value={String(unsafeCount + errorCount)}
-          context={
-            errorCount > 0
-              ? `${errorCount} API failure · ${unsafeCount} floor violation`
-              : unsafeCount > 0
-                ? `${unsafeCount} zone below 12.0 m floor`
-                : 'All districts within safe envelope'
-          }
-          tone={unsafeCount + errorCount > 0 ? 'crit' : 'ok'}
-        />
-      </div>
+        <div className="relative z-10 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex items-start gap-3.5">
+            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-white/20 backdrop-blur-xs">
+              <Droplets className="h-6 w-6 text-white" />
+            </span>
+            <div>
+              <div className="text-xs font-bold uppercase tracking-wider text-white/85">
+                Projected Safe Water Savings
+              </div>
+              <div className="mt-1 flex flex-wrap items-baseline gap-3">
+                <span className="font-mono-num text-3xl font-extrabold leading-none text-white sm:text-4xl">
+                  <AnimatedMetric value={totalSavedLDay} locale />
+                  <span className="ml-1.5 text-sm font-bold text-white/85">L/day</span>
+                </span>
+                <span className="rounded-full bg-white/20 px-3 py-1 font-mono-num text-xs font-extrabold text-white">
+                  <AnimatedMetric value={totalSavedM3Mo} locale /> m³/mo
+                </span>
+              </div>
+              <div className="mt-2 inline-flex items-center gap-1.5 text-xs font-medium text-white/90">
+                <Info className="h-3.5 w-3.5 shrink-0" />
+                Planning simulator only — does not directly change physical street valves.
+              </div>
+            </div>
+          </div>
 
-      {/* 3 District PRV Control Cards */}
+          <div className="flex flex-wrap items-center gap-2.5">
+            <div className="rounded-2xl bg-white/15 px-4 py-2.5 text-center backdrop-blur-xs">
+              <div className="text-[10.5px] font-bold uppercase tracking-wider text-white/80">
+                Safe Tail Floor
+              </div>
+              <div className="mt-0.5 font-mono-num text-lg font-extrabold">≥ 12.0 m</div>
+            </div>
+            <div className="rounded-2xl bg-white/15 px-4 py-2.5 text-center backdrop-blur-xs">
+              <div className="text-[10.5px] font-bold uppercase tracking-wider text-white/80">
+                Safety Status
+              </div>
+              <div className="mt-0.5 font-mono-num text-lg font-extrabold">
+                {unsafeCount + errorCount === 0
+                  ? `${verifiedSafeList.length}/${recs.length} Safe`
+                  : `${unsafeCount + errorCount} Alert`}
+              </div>
+            </div>
+          </div>
+        </div>
+      </MotionCard>
+
+      {/* 3 Tactile Radial Pressure Dial Cards (Reference Images 1 & 5) */}
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-3">
-        {recs.map((rec) => {
+        {recs.map((rec, idx) => {
           const targetSp = setpoints[rec.dma_id] ?? rec.recommended_prv_setpoint_m
           const st = simStates[rec.dma_id]
           const sim = st?.result
-          const badge = safetyBadgeMeta(st)
           const isUnsafe = Boolean(sim && !sim.constraint_satisfied)
           const floorPct = (12 / 26) * 100
           const tailPct = sim
             ? Math.max(0, Math.min(100, (sim.projected_min_tail_pressure_m / 26) * 100))
             : 0
+          const tailMargin = sim ? sim.projected_min_tail_pressure_m - 12.0 : null
+
+          const dialTone = st?.error || isUnsafe ? 'crit' : tailMargin !== null && tailMargin < 1.2 ? 'warn' : 'ok'
 
           return (
             <div
               key={rec.dma_id}
+              data-tour-target={idx === 0 ? 'pressure-first-dial' : undefined}
+            >
+            <MotionCard
+              delay={0.05 * idx}
               className={cn(
-                'panel flex min-w-0 flex-col justify-between p-5',
-                (isUnsafe || st.error) && 'border-[#FECACA]'
+                'aqua-card flex h-full flex-col overflow-hidden p-5',
+                (st?.error || isUnsafe) && 'border-[#FDA4AF] ring-2 ring-[#F43F5E]/15'
               )}
             >
-              <div>
-                {/* Header */}
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <h2 className="truncate text-sm font-bold text-[#0B1F3A]">
-                      {rec.dma_id} · {rec.dma_name}
+              {/* Card Header */}
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2">
+                    <h2 className="font-display text-[16px] font-extrabold text-[#0F1B33]">
+                      {rec.dma_name}
                     </h2>
-                    <div className="mt-0.5 font-mono-num text-xs text-[#64748B]">
-                      {rec.prv_id} · Tail {rec.critical_tail_node} · N₁={rec.favad_n1.toFixed(2)}
-                    </div>
                   </div>
+                  <div className="mt-0.5 text-[11.5px] font-medium text-[#788AA4]">
+                    {rec.dma_id} · Starts at {rec.current_prv_setpoint_m.toFixed(1)} m inlet pressure
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => handleResetZone(rec)}
+                  aria-label={`Reset ${rec.dma_id} to optimal setpoint`}
+                  title="Reset to optimal setpoint"
+                  className="rounded-full border border-[#DCE7F7] bg-[#F6F9FE] p-2 text-[#425470] transition-colors hover:bg-[#EAF3FF] hover:text-[#1479FF]"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" />
+                </button>
+              </div>
+
+              {/* Status Badge + Live Source Indicator */}
+              <div className="mt-3 flex items-center justify-between gap-2">
+                <StatusBadge
+                  tone={st?.loading ? 'water' : st?.error || isUnsafe ? 'crit' : 'ok'}
+                  dot
+                >
+                  {st?.loading
+                    ? 'Simulating...'
+                    : st?.error
+                      ? 'Unverified (API Error)'
+                      : isUnsafe
+                        ? 'Unsafe · Below 12.0 m'
+                        : 'Safe · Optimal'}
+                </StatusBadge>
+                <span className="font-mono-num text-[11px] font-semibold text-[#788AA4]">
+                  {st?.source === 'live'
+                    ? 'Live API'
+                    : st?.source === 'snapshot'
+                      ? 'Snapshot'
+                      : 'Optimal Baseline'}
+                </span>
+              </div>
+
+              {/* Centered Radial Pressure Dial + < 24.09 > Stepper (Reference Image 5!) */}
+              <div className="my-4 flex flex-col items-center">
+                <RadialDialGauge
+                  value={targetSp}
+                  min={16.0}
+                  max={rec.current_prv_setpoint_m}
+                  decimals={2}
+                  unit="m pressure"
+                  label={isUnsafe ? 'Too Low' : `Optimal ${rec.recommended_prv_setpoint_m.toFixed(2)} m`}
+                  tone={dialTone}
+                  size={162}
+                />
+
+                {/* Tactile < 24.09 m > Stepper Pill */}
+                <div className="mt-2 inline-flex items-center gap-3 rounded-full border border-[#DCE7F7] bg-[#F6FAFF] px-2 py-1">
                   <button
                     type="button"
-                    onClick={() => handleResetZone(rec)}
-                    title="Reset to precomputed optimal setpoint"
-                    aria-label={`Reset ${rec.dma_id} setpoint`}
-                    className="rounded-md border border-[#E2E8F0] p-1.5 text-[#64748B] transition-colors hover:bg-[#F8FAFC] hover:text-[#0B1F3A]"
+                    onClick={() => handleSetpointChange(rec, targetSp - 0.5)}
+                    className="flex h-7 w-7 items-center justify-center rounded-full bg-white text-[#425470] shadow-xs transition-colors hover:bg-[#1479FF] hover:text-white"
+                    title="Decrease 0.5 m"
+                    aria-label={`Decrease ${rec.dma_id} setpoint by 0.5 meters`}
                   >
-                    <RotateCcw className="h-3.5 w-3.5" />
+                    <ChevronLeft className="h-4 w-4" />
+                  </button>
+                  <span className="min-w-[68px] text-center font-mono-num text-sm font-extrabold text-[#0F1B33]">
+                    {targetSp.toFixed(2)} m
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => handleSetpointChange(rec, targetSp + 0.5)}
+                    className="flex h-7 w-7 items-center justify-center rounded-full bg-white text-[#425470] shadow-xs transition-colors hover:bg-[#1479FF] hover:text-white"
+                    title="Increase 0.5 m"
+                    aria-label={`Increase ${rec.dma_id} setpoint by 0.5 meters`}
+                  >
+                    <ChevronRight className="h-4 w-4" />
                   </button>
                 </div>
+              </div>
 
-                {/* Status Row */}
-                <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-                  <StatusBadge tone={badge.tone} dot>
-                    {badge.label}
-                  </StatusBadge>
-                  <span className="font-mono-num text-[11px] text-[#64748B]">
-                    {st.loading
-                      ? 'Simulating…'
-                      : st.source === 'live_api'
-                        ? 'Live API'
-                        : st.source === 'offline_snapshot'
-                          ? 'Offline Formula'
-                          : 'Precomputed Optimal'}
-                  </span>
-                </div>
+              {/* Wide Cobalt Ruler Slider (Reference Image 1!) */}
+              <div className="px-1">
+                <PrecisionSlider
+                  value={targetSp}
+                  min={16.0}
+                  max={rec.current_prv_setpoint_m}
+                  step={0.01}
+                  onValueChange={(v) => handleSetpointChange(rec, v)}
+                  ariaLabel={`${rec.dma_id} target PRV setpoint in meters`}
+                  tone={st?.error || isUnsafe ? 'crit' : 'water'}
+                  ticks={[16, 20, 24, 28, Math.round(rec.current_prv_setpoint_m)]}
+                />
+              </div>
 
-                {/* Setpoint Readout + Slider */}
-                <div className="mt-4">
-                  <div className="flex items-baseline justify-between gap-2">
-                    <span className="text-xs font-medium text-[#64748B]">Target PRV Setpoint</span>
-                    <span className="font-mono-num text-xl font-bold text-[#0B1F3A]">
-                      {targetSp.toFixed(2)} <span className="text-xs font-normal text-[#64748B]">m</span>
-                    </span>
-                  </div>
-
-                  <div className="mt-2">
-                    <PrecisionSlider
-                      value={targetSp}
-                      min={16.0}
-                      max={rec.current_prv_setpoint_m}
-                      step={0.01}
-                      onValueChange={(v) => handleSetpointChange(rec, v)}
-                      ariaLabel={`${rec.dma_id} target PRV setpoint in meters`}
-                      tone={st.error || isUnsafe ? 'crit' : 'water'}
-                    />
-                  </div>
-
-                  <div className="mt-1 flex justify-between font-mono-num text-[11px] text-[#64748B]">
-                    <span>16.0 m</span>
-                    <span>Opt {rec.recommended_prv_setpoint_m.toFixed(2)} m</span>
-                    <span>Curr {rec.current_prv_setpoint_m.toFixed(1)} m</span>
-                  </div>
-                </div>
-
-                {/* API Error State (never invents safety result) */}
-                {st.error ? (
-                  <div
-                    role="alert"
-                    className="mt-4 rounded-lg border border-[#FECACA] bg-[#FEF2F2] p-3 text-xs text-[#991B1B]"
-                  >
-                    <div className="flex items-start gap-2">
-                      <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#DC2626]" />
-                      <div className="min-w-0">
-                        <div className="font-semibold">Live simulation failed</div>
-                        <p className="mt-0.5 break-words text-[#B91C1C]">{st.error}</p>
-                        <div className="mt-2 flex flex-wrap gap-2">
-                          <button
-                            type="button"
-                            onClick={() => runSimulation(rec, targetSp)}
-                            className="inline-flex items-center gap-1 rounded border border-[#FCA5A5] bg-white px-2 py-0.5 font-semibold text-[#B91C1C] hover:bg-[#FEF2F2]"
-                          >
-                            <RefreshCw className="h-3 w-3" />
-                            Retry
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleResetZone(rec)}
-                            className="rounded border border-[#CBD5E1] bg-white px-2 py-0.5 font-semibold text-[#334155] hover:bg-[#F8FAFC]"
-                          >
-                            Reset Optimal
-                          </button>
-                        </div>
+              {/* Error State OR Tail-Pressure Safety Meter */}
+              {st?.error ? (
+                <div
+                  role="alert"
+                  className="mt-4 rounded-2xl border border-[#FECDD3] bg-[#FFF1F2] p-3.5 text-xs text-[#9F1239]"
+                >
+                  <div className="flex items-start gap-2">
+                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#E11D48]" />
+                    <div className="min-w-0">
+                      <div className="font-bold">Live simulation unavailable</div>
+                      <p className="mt-0.5 break-words">{st.error}</p>
+                      <div className="mt-2 flex gap-2">
+                        <button
+                          type="button"
+                          onClick={() => runSimulation(rec, targetSp)}
+                          className="inline-flex items-center gap-1 rounded-full bg-white px-3 py-1 font-bold text-[#E11D48] shadow-xs"
+                        >
+                          <RefreshCw className="h-3 w-3" />
+                          Retry
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleResetZone(rec)}
+                          className="rounded-full bg-white px-3 py-1 font-bold text-[#425470] shadow-xs"
+                        >
+                          Reset Optimal
+                        </button>
                       </div>
                     </div>
                   </div>
-                ) : (
-                  sim && (
-                    <>
-                      {/* Horizontal Tail-Head Safety Bar (crisp at all widths, zero text clipping) */}
-                      <div className="mt-4">
-                        <div className="flex items-center justify-between text-xs">
-                          <span className="font-medium text-[#475569]">Projected Tail Head</span>
-                          <span
-                            className={cn(
-                              'font-mono-num font-bold',
-                              isUnsafe
-                                ? 'text-[#B91C1C]'
-                                : sim.safety_status === 'SAFE_TIGHT_MARGIN'
-                                  ? 'text-[#B45309]'
-                                  : 'text-[#047857]'
-                            )}
-                          >
-                            {sim.projected_min_tail_pressure_m.toFixed(2)} m
-                          </span>
-                        </div>
-
-                        <div className="relative mt-1.5 h-2.5 w-full overflow-hidden rounded-full bg-[#E2E8F0]">
-                          <div
-                            className="absolute bottom-0 left-0 top-0 bg-[#FEE2E2]"
-                            style={{ width: `${floorPct}%` }}
-                          />
-                          <div
-                            className={cn(
-                              'relative h-full rounded-full transition-all',
-                              isUnsafe
-                                ? 'bg-[#DC2626]'
-                                : sim.safety_status === 'SAFE_TIGHT_MARGIN'
-                                  ? 'bg-[#D97706]'
-                                  : 'bg-[#059669]'
-                            )}
-                            style={{ width: `${tailPct}%` }}
-                          />
-                          <div
-                            className="absolute bottom-0 top-0 w-0.5 bg-[#0B1F3A]"
-                            style={{ left: `${floorPct}%` }}
-                            title="12.0 m minimum service floor"
-                          />
-                        </div>
-
-                        <div className="mt-1 flex justify-between font-mono-num text-[11px] text-[#64748B]">
-                          <span>0 m</span>
-                          <span>12.0 m floor</span>
-                          <span>26 m</span>
-                        </div>
-                      </div>
-
-                      {sim.warning && (
-                        <div
+                </div>
+              ) : (
+                sim && (
+                  <>
+                    <div className="mt-4 rounded-2xl border border-[#E6EEF8] bg-[#F7FAFF] p-3">
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="font-bold text-[#425470]">Projected Tail Tap</span>
+                        <span
                           className={cn(
-                            'mt-3 rounded-lg border px-3 py-2 text-xs font-medium',
-                            isUnsafe
-                              ? 'border-[#FECACA] bg-[#FEF2F2] text-[#B91C1C]'
-                              : 'border-[#FDE68A] bg-[#FFFBEB] text-[#B45309]'
+                            'font-mono-num font-extrabold',
+                            isUnsafe ? 'text-[#E11D48]' : 'text-[#059669]'
                           )}
                         >
-                          {sim.warning}
-                        </div>
-                      )}
-                    </>
-                  )
-                )}
-              </div>
+                          {sim.projected_min_tail_pressure_m.toFixed(2)} m (
+                          {tailMargin !== null && tailMargin >= 0 ? '+' : ''}
+                          {tailMargin?.toFixed(2)} m)
+                        </span>
+                      </div>
+                      <div className="relative mt-2 h-2.5 w-full overflow-hidden rounded-full bg-[#E3ECF7]">
+                        <div
+                          className={cn(
+                            'h-full rounded-full transition-all',
+                            isUnsafe
+                              ? 'bg-gradient-to-r from-[#FF4D6D] to-[#E11D48]'
+                              : 'bg-gradient-to-r from-[#34D399] to-[#059669]'
+                          )}
+                          style={{ width: `${tailPct}%` }}
+                        />
+                        <div
+                          className="absolute bottom-0 top-0 w-0.5 bg-[#0F1B33]"
+                          style={{ left: `${floorPct}%` }}
+                          title="12.0 m minimum safe floor"
+                        />
+                      </div>
+                      <div className="mt-1 flex justify-between font-mono-num text-[10px] font-semibold text-[#788AA4]">
+                        <span>0 m</span>
+                        <span className="text-[#0F1B33]">12.0 m min floor</span>
+                        <span>26 m</span>
+                      </div>
+                    </div>
 
-              {/* Footer Metrics */}
-              <div className="mt-4 grid grid-cols-2 gap-2.5 border-t border-[#E2E8F0] pt-3.5">
-                <div className="panel-subtle px-3 py-2">
-                  <div className="text-[11px] text-[#64748B]">FAVAD Leak Cut</div>
-                  <div className="mt-0.5 font-mono-num text-base font-bold text-[#0369A1]">
-                    {sim ? `${sim.favad_leak_reduction_pct.toFixed(1)}%` : '—'}
+                    {isUnsafe && (
+                      <div
+                        role="alert"
+                        className="mt-3 flex items-start gap-2 rounded-2xl border border-[#FECDD3] bg-[#FFF1F2] p-3 text-xs font-semibold text-[#BE123C]"
+                      >
+                        <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+                        <span>
+                          Tail pressure falls below 12.0 m. Raise setpoint to at least{' '}
+                          <strong className="font-mono-num">
+                            {rec.recommended_prv_setpoint_m.toFixed(2)} m
+                          </strong>
+                          .
+                        </span>
+                      </div>
+                    )}
+                  </>
+                )
+              )}
+
+              {/* Clean 3-Stat Savings Footer */}
+              <div className="mt-4 grid grid-cols-3 gap-2 border-t border-[#EDF3FA] pt-3.5 text-center">
+                <div className="rounded-xl bg-[#F5F9FF] py-2">
+                  <div className="text-[10px] font-bold uppercase text-[#788AA4]">Leak Cut</div>
+                  <div className="mt-0.5 font-mono-num text-sm font-extrabold text-[#1479FF]">
+                    {sim && !st.error ? `${sim.favad_leak_reduction_pct.toFixed(1)}%` : '—'}
                   </div>
                 </div>
-                <div className="panel-subtle px-3 py-2 text-right">
-                  <div className="text-[11px] text-[#64748B]">Projected Savings</div>
-                  <div
-                    className={cn(
-                      'mt-0.5 font-mono-num text-base font-bold',
-                      !sim || isUnsafe ? 'text-[#64748B]' : 'text-[#047857]'
-                    )}
-                  >
-                    {sim ? `${Math.round(sim.estimated_water_saved_l_day).toLocaleString()} L/d` : '—'}
+                <div className="rounded-xl bg-[#E8FBF3]/70 py-2">
+                  <div className="text-[10px] font-bold uppercase text-[#059669]">Daily</div>
+                  <div className="mt-0.5 font-mono-num text-sm font-extrabold text-[#059669]">
+                    {sim && !st.error
+                      ? `${Math.round(sim.estimated_water_saved_l_day).toLocaleString()} L`
+                      : '—'}
+                  </div>
+                </div>
+                <div className="rounded-xl bg-[#F5F9FF] py-2">
+                  <div className="text-[10px] font-bold uppercase text-[#788AA4]">Monthly</div>
+                  <div className="mt-0.5 font-mono-num text-sm font-extrabold text-[#0F1B33]">
+                    {sim && !st.error
+                      ? `${Math.round(sim.estimated_water_saved_m3_month).toLocaleString()} m³`
+                      : '—'}
                   </div>
                 </div>
               </div>
+            </MotionCard>
             </div>
           )
         })}
       </div>
 
-      {/* District Head Profile Chart */}
-      <div className="panel min-w-0 p-4 sm:p-5">
-        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-sm font-bold text-[#0B1F3A]">District Head Profile Comparison</h2>
-          <span className="font-mono-num text-xs text-[#64748B]">
-            Inlet PRV setpoint vs. critical tail head (m)
-          </span>
+      {/* Dual Hydraulic Charts */}
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2 lg:items-stretch">
+        <div className="aqua-card flex flex-col justify-between p-5">
+          <h2 className="font-display text-[15px] font-extrabold text-[#0F1B33]">
+            District Head Profile Comparison
+          </h2>
+          <p className="mb-3 text-xs text-[#647896]">
+            Current PRV vs. target setpoint vs. projected tail tap pressure
+          </p>
+          <EChartBox option={headProfileOption} height={265} />
         </div>
-        <EChartBox option={chartOption} height={270} />
+
+        <div className="aqua-card p-5">
+          <h2 className="font-display text-[15px] font-extrabold text-[#0F1B33]">
+            FAVAD Pressure–Leakage Response Curve
+          </h2>
+          <p className="mb-3 text-xs text-[#647896]">
+            Expected leakage reduction (%) vs. inlet head reduction (ΔP) per district exponent N₁
+          </p>
+          <EChartBox option={favadCurveOption} height={265} />
+        </div>
       </div>
 
       <TechnicalDetails
-        title="FAVAD Model Parameters"
-        subtitle="Pressure-leakage power law (Q ∝ P^N₁) and baseline zone losses"
+        title="FAVAD Hydraulic Constants & Baseline Losses"
+        summary="Pressure-leakage power law Q_new / Q_curr = (P_new / P_curr)^N₁ per district"
       >
-        <p className="text-xs text-[#475569]">
-          FAVAD scaling:{' '}
-          <code className="font-mono-num font-semibold text-[#0B1F3A]">
-            Q_new / Q_curr = (P_new / P_curr)^N₁
-          </code>
-        </p>
-        <div className="mt-3 overflow-x-auto">
-          <table className="w-full text-left font-mono-num text-xs">
-            <thead className="border-b border-[#E2E8F0] text-[#64748B]">
-              <tr>
-                <th className="py-2 pr-4">DMA</th>
-                <th className="py-2 pr-4">PRV Asset</th>
-                <th className="py-2 pr-4">Critical Tail</th>
-                <th className="py-2 pr-4">N₁</th>
-                <th className="py-2 text-right">Baseline Loss</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[#F1F5F9] text-[#0B1F3A]">
-              {recs.map((r) => (
-                <tr key={r.dma_id}>
-                  <td className="py-2 pr-4 font-semibold">{r.dma_id}</td>
-                  <td className="py-2 pr-4">{r.prv_id}</td>
-                  <td className="py-2 pr-4">{r.critical_tail_node}</td>
-                  <td className="py-2 pr-4">{r.favad_n1.toFixed(2)}</td>
-                  <td className="py-2 text-right">
-                    {Math.round(r.baseline_est_leak_l_day).toLocaleString()} L/d
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          {recs.map((r) => (
+            <div key={r.dma_id} className="rounded-2xl border border-[#DCE7F7] bg-white p-3.5">
+              <div className="flex items-center justify-between font-bold text-[#0F1B33]">
+                <span>
+                  {r.dma_id} · {r.dma_name}
+                </span>
+                <ShieldCheck className="h-4 w-4 text-[#10B981]" />
+              </div>
+              <div className="mt-1.5 font-mono-num text-[11.5px] leading-relaxed text-[#526582]">
+                <div>FAVAD N₁ = {r.favad_n1.toFixed(2)}</div>
+                <div>
+                  Baseline loss: {Math.round(r.baseline_est_leak_l_day).toLocaleString()} L/day
+                </div>
+                <div>
+                  Head reduction: {r.current_prv_setpoint_m.toFixed(1)} m to{' '}
+                  {r.recommended_prv_setpoint_m.toFixed(2)} m
+                </div>
+              </div>
+            </div>
+          ))}
         </div>
       </TechnicalDetails>
     </div>
